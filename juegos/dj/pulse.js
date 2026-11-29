@@ -1157,6 +1157,8 @@ let mdT=0;function midiTick(){if(!MIDI.outs.length)return;const t=T();if(t-mdT<0
   midiLed('l'+ch,0x90+ch,0x4D,!!d.loop);for(let i=0;i<8;i++)midiLed('h'+ch+i,0x97+ch*2,i,d.hot&&d.hot[i]!=null);});}
 const v7=v=>v/127,c7=v=>clamp((v-64)/63,-1,1);
 function hiRes(key,msb,lsb){return lsb==null?msb/127:((msb<<7)|lsb)/16383;}
+function midiTap(){const t=$('#tap');if(t)t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));}
+function midiTapAuto(){if(typeof TAPBPM!=='undefined')TAPBPM=0;const v=$('#tapv');if(v)v.textContent='AUTO';toast('BPM AUTO: los efectos siguen el BPM del tema.',1600);}
 function setShift(d,v){SHIFT[d.id]=v;const sh=$('.shift',d.el);if(sh)sh.classList.toggle('on',v);d.el.classList.toggle('shifted',v);}
 function jogTicks(d,t,mode){
  if(!d.loaded)return;const sr=d.sr;
@@ -1204,6 +1206,9 @@ function onMidi(e){
   if(ch===4||ch===5){
    if(d1===0x10||d1===0x11){FX.asg[ch===4?'A':'B']=press;applyFx();return;}
    if(!press)return;
+   const fsh=SHIFT.A||SHIFT.B;
+   if(fsh&&(d1===0x4A||d1===0x66)){midiTapAuto();return;}
+   if(fsh&&![0x63,0x64,0x47,0x43,0x10,0x11].includes(d1)){midiTap();return;}
    if(d1===0x63){FX.sel=(FX.sel+1)%3;applyFx();}else if(d1===0x64){FX.sel=(FX.sel+2)%3;applyFx();}
    else if(d1===0x4A){FX.div=Math.max(0,FX.div-1);applyFx();}else if(d1===0x4B){FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();}
    else if(d1===0x47){FX.on=!FX.on;applyFx();if(FX.on)ev('fxOn');}else if(d1===0x43){FX.on=false;applyFx();}
@@ -1241,7 +1246,7 @@ function midiModal(){
  m.innerHTML=`<div class="mbox"><h2>🎛 Controladora DDJ-FLX4<button class="x" data-close>✕</button></h2>
  <p id="mdSt" style="font-weight:700">${esc(MIDI.status)}</p>
  <p style="font-size:13.5px;line-height:1.5">Conecta la FLX4 por USB y toca <b>Conectar</b>. El navegador te pedirá permiso para usar dispositivos MIDI. Funciona en Chrome o Edge en el computador: en el instalador de Windows, en el sitio o en el archivo HTML. Dentro de claude.ai no está disponible.</p>
- <p style="font-size:13px;line-height:1.5" class="mut">Responden: PLAY, CUE, SHIFT, BEAT SYNC, jog (scratch con la parte de arriba, pitch bend con el borde y búsqueda con SHIFT), TEMPO, la sección de loop, los 8 pads (HOT CUE, PAD FX, BEAT JUMP, BEAT LOOP y SAMPLER), TRIM, EQ, CFX, faders de canal, crossfader, CUE de audífonos, BEAT FX y el navegador (perilla BROWSE y LOAD 1/LOAD 2). Las luces de PLAY, CUE, loop y hot cues se encienden según DECKS.</p>
+ <p style="font-size:13px;line-height:1.5" class="mut">Responden: PLAY, CUE, SHIFT, BEAT SYNC, jog (scratch con la parte de arriba, pitch bend con el borde y búsqueda con SHIFT), TEMPO, la sección de loop, los 8 pads (HOT CUE, PAD FX, BEAT JUMP, BEAT LOOP y SAMPLER), TRIM, EQ, CFX, faders de canal, crossfader, CUE de audífonos, BEAT FX (con SHIFT + BEAT ▷ = TAP y SHIFT + BEAT ◁ = AUTO) y el navegador (perilla BROWSE y LOAD 1/LOAD 2). Las luces de PLAY, CUE, loop y hot cues se encienden según DECKS.</p>
  <div class="brow"><button class="btn acc" id="mdGo">Conectar</button><label class="btn"><input type="checkbox" id="mdInv" ${MIDI.inv?'checked':''}> Invertir TEMPO</label></div>
  <h3>Últimas señales</h3><pre class="aiout" id="mdLog" style="font-size:12px;min-height:40px">${esc(MIDI.log.map(x=>x.join(' ')).join('\n'))||'Mueve un control de la FLX4…'}</pre>
  <p class="mut" style="font-size:12px">El audio sale por la tarjeta de sonido de Windows. Para escuchar por la FLX4, elígela como salida de sonido en Configuración de Windows → Sistema → Sonido. Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p></div>`;
@@ -1314,7 +1319,7 @@ function autoTick(){
 
 /* ---------- AYUDA VISUAL DE LECCIONES ---------- */
 const HELP={
- tap:{t:'TAP (medir el BPM a mano)',sel:()=>['#tap'],how:['Dale PLAY al deck A y escucha el bombo: el golpe grave “pum” que se repite.','Toca el botón TAP justo cuando suena cada bombo: pum-TAP, pum-TAP…','Hazlo al menos 8 veces seguidas, sin parar. Debajo del botón aparece el BPM que vas marcando.','Si te equivocas, espera 2 segundos sin tocar y vuelve a empezar: se reinicia solo.','Truco: también puedes usar la tecla T del teclado.'],flx:'La FLX4 no tiene botón TAP: usa el botón de la pantalla (en el centro del mezclador) o la tecla T.'},
+ tap:{t:'TAP (medir el BPM a mano)',sel:()=>['#tap'],how:['Dale PLAY al deck A y escucha el bombo: el golpe grave “pum” que se repite.','Toca el botón TAP justo cuando suena cada bombo: pum-TAP, pum-TAP…','Hazlo al menos 8 veces seguidas, sin parar. Debajo del botón aparece el BPM que vas marcando.','Si te equivocas, espera 2 segundos sin tocar y vuelve a empezar: se reinicia solo.','Truco: también puedes usar la tecla T del teclado.'],flx:'Mantén SHIFT y toca BEAT ▷ (el que dice TAP abajo, en la sección BEAT FX) siguiendo cada bombo. SHIFT + BEAT ◁ (AUTO) vuelve al BPM automático. También sirve la tecla T.'},
  load:{t:'Cargar un tema',sel:d=>[`#deck${d} .load`,'#lcPrep'],how:['Lo más fácil: toca “Preparar decks” en esta tarjeta y DECKS carga los temas de la lección.','O toca ⏏ LOAD del deck y elige el tema de la lista.','En la vista rekordbox también puedes hacer doble clic en un tema del navegador de abajo.'],flx:'Gira la perilla BROWSE para elegir el tema y presiona LOAD 1 (deck A) o LOAD 2 (deck B).'},
  xf:{t:'Crossfader',sel:()=>['#xfader'],how:['Es la barra horizontal abajo del mezclador.','Izquierda = solo suena A · centro = suenan los dos · derecha = solo suena B.','Arrástrala con el dedo o el mouse.'],flx:'Es el fader horizontal en la parte de abajo, al centro de la FLX4.'},
  curve:{t:'Curva del crossfader',sel:()=>['#curve'],how:['Toca el botón SUAVE del mezclador para cambiarlo a CORTE.','En CORTE el crossfader abre el sonido de golpe: sirve para scratch.'],flx:'La curva se cambia en la pantalla de DECKS.'},
