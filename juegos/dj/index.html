@@ -577,9 +577,12 @@ class Deck{
   let L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
   if(workletOK){const l2=new Float32Array(L),r2=new Float32Array(R);this.send({t:'load',L:l2,R:r2},[l2.buffer,r2.buffer]);}else this.send({t:'load',L,R});
   this.send({t:'tempo',v:this.tempo()});
-  this.peaks=computePeaks(buf);
-  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}
-  else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}
+  this.preAn=null;this.analyzing=true;this.ui();
+  const job=window.PULSE&&PULSE.anJob?await PULSE.anJob(buf,meta):null;
+  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
+  else{this.peaks=computePeaks(buf);
+  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;this.analyzing=false;}
+  else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}}
   this.cue=this.firstBeat*this.sr;this.seek(this.cue);
   this.buildVinyl();this.renderOv();this.ui();ev('load'+this.id);if(window.PULSE)PULSE.onLoad(this);
  }

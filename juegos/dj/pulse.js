@@ -271,7 +271,7 @@ function onEv(k){
 function onLoad(d){
  d.pa=null;const meta=d.meta||{};
  setTimeout(()=>{
-  try{d.pa=analyzeBuf(d.buf,d.peaks,d.bpm,d.firstBeat,meta);}catch(e){d.pa=null;}
+  try{d.pa=d.preAn||analyzeBuf(d.buf,d.peaks,d.bpm,d.firstBeat,meta);d.preAn=null;}catch(e){d.pa=null;}
   if(d.pa){
    if(DEMOS.find(x=>x.id===meta.id)){DEMO_AN[meta.id]={energy:d.pa.energy,diff:d.pa.diff};LS.set('dj_demo_an',DEMO_AN);}
    if(meta.file)addUserFile(meta.file,{bpm:d.bpm,fb:d.firstBeat,an:d.pa});
@@ -494,12 +494,16 @@ function anWorker(){
  if(AW!==null)return AW;
  try{const src=['const clamp='+clamp.toString()+';','const avg='+avg.toString()+';','const NOTE='+JSON.stringify(NOTE)+',KMAJ='+JSON.stringify(KMAJ)+',KMIN='+JSON.stringify(KMIN)+',SUB='+JSON.stringify(SUB)+';',
   camFromPc.toString(),parseCam.toString(),corr.toString(),detectKey.toString(),guessGenre.toString(),roleOf.toString(),analyzeBuf.toString(),computePeaks.toString(),detectBPM.toString(),
-  "onmessage=e=>{const d=e.data;try{const ch=d.ch,buf={sampleRate:d.sr,length:ch[0].length,numberOfChannels:ch.length,getChannelData:i=>ch[i]||ch[0]};const pk=computePeaks(buf),b=detectBPM(pk,d.sr),an=analyzeBuf(buf,pk,b.bpm,b.firstBeat,d.meta);postMessage({id:d.id,b,an});}catch(err){postMessage({id:d.id,err:String(err)});}};"].join('\n');
+  "onmessage=e=>{const d=e.data;try{const ch=d.ch,buf={sampleRate:d.sr,length:ch[0].length,numberOfChannels:ch.length,getChannelData:i=>ch[i]||ch[0]};const pk=computePeaks(buf),b=d.meta&&d.meta.bpm?{bpm:d.meta.bpm,firstBeat:d.meta.fb||0}:detectBPM(pk,d.sr),an=analyzeBuf(buf,pk,b.bpm,b.firstBeat,d.meta);if(d.wantPk)postMessage({id:d.id,b,an,pk},[pk.full.buffer,pk.low.buffer]);else postMessage({id:d.id,b,an});}catch(err){postMessage({id:d.id,err:String(err)});}};"].join('\n');
   AW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
   AW.onmessage=e=>{const cb=AWcb[e.data.id];if(cb){delete AWcb[e.data.id];cb(e.data);}};
   AW.onerror=()=>{for(const k in AWcb){AWcb[k]({err:'worker'});delete AWcb[k];}AW=false;};
  }catch(e){AW=false;}
  return AW;}
+function anJob(buf,meta){const w=anWorker();if(!w)return Promise.resolve(null);meta=meta||{};
+ let ch;try{ch=[buf.getChannelData(0).slice()];if(buf.numberOfChannels>1)ch.push(buf.getChannelData(1).slice());}catch(e){return Promise.resolve(null);}
+ const id=++AWn;return new Promise(r=>{const to=setTimeout(()=>{delete AWcb[id];r(null);},25000);AWcb[id]=d=>{clearTimeout(to);r(d&&!d.err?d:null);};
+  try{w.postMessage({id,sr:buf.sampleRate,ch,meta:{key:meta.key||'',genre:meta.genre||null,bpm:meta.bpm||0,fb:meta.firstBeat||0},wantPk:true},ch.map(c=>c.buffer));}catch(e){clearTimeout(to);delete AWcb[id];r(null);}});}
 function decodeLite(ab){const c=decodeLite.oc||(decodeLite.oc=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,22050,22050));return new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});}
 async function analyzeItem(rec){
  const blob=await getBlob(rec);if(!blob)return false;
@@ -1308,6 +1312,78 @@ function autoTick(){
   AUTO.mixing=true;AUTO.lastSync=T();if(!c.playing||!AUTO.blend)AUTO.L=0.001;}
  autoUI();}
 
+/* ---------- AYUDA VISUAL DE LECCIONES ---------- */
+const HELP={
+ tap:{t:'TAP (medir el BPM a mano)',sel:()=>['#tap'],how:['Dale PLAY al deck A y escucha el bombo: el golpe grave “pum” que se repite.','Toca el botón TAP justo cuando suena cada bombo: pum-TAP, pum-TAP…','Hazlo al menos 8 veces seguidas, sin parar. Debajo del botón aparece el BPM que vas marcando.','Si te equivocas, espera 2 segundos sin tocar y vuelve a empezar: se reinicia solo.','Truco: también puedes usar la tecla T del teclado.'],flx:'La FLX4 no tiene botón TAP: usa el botón de la pantalla (en el centro del mezclador) o la tecla T.'},
+ load:{t:'Cargar un tema',sel:d=>[`#deck${d} .load`,'#lcPrep'],how:['Lo más fácil: toca “Preparar decks” en esta tarjeta y DECKS carga los temas de la lección.','O toca ⏏ LOAD del deck y elige el tema de la lista.','En la vista rekordbox también puedes hacer doble clic en un tema del navegador de abajo.'],flx:'Gira la perilla BROWSE para elegir el tema y presiona LOAD 1 (deck A) o LOAD 2 (deck B).'},
+ xf:{t:'Crossfader',sel:()=>['#xfader'],how:['Es la barra horizontal abajo del mezclador.','Izquierda = solo suena A · centro = suenan los dos · derecha = solo suena B.','Arrástrala con el dedo o el mouse.'],flx:'Es el fader horizontal en la parte de abajo, al centro de la FLX4.'},
+ curve:{t:'Curva del crossfader',sel:()=>['#curve'],how:['Toca el botón SUAVE del mezclador para cambiarlo a CORTE.','En CORTE el crossfader abre el sonido de golpe: sirve para scratch.'],flx:'La curva se cambia en la pantalla de DECKS.'},
+ play:{t:'PLAY / PAUSA',sel:d=>[`#deck${d} .play`],how:['Toca ▶ ❚❚ del deck para que suene o se detenga.'],flx:'Botón PLAY/PAUSE (▶❚❚), abajo a la derecha de cada deck.'},
+ cue:{t:'CUE',sel:d=>[`#deck${d} .cue`],how:['Con el tema en pausa, CUE marca el punto donde estás.','Con el tema sonando, CUE vuelve a ese punto y se detiene.','Mantén CUE apretado para escuchar desde ese punto; al soltarlo, vuelve.'],flx:'Botón CUE, justo arriba de PLAY.'},
+ platter:{t:'El disco (jog)',sel:d=>[`#deck${d} canvas.plat`],how:['Pon el dedo o el mouse sobre el disco y mantenlo presionado.','Muévelo en círculo hacia adelante o atrás.','En modo VINYL eso “agarra” el disco; en modo JOG solo lo acelera o frena un poco.'],flx:'Toca la parte de arriba del jog para agarrarlo (scratch) o gira el borde para frenar o empujar.'},
+ mode:{t:'Modo VINYL / JOG',sel:d=>[`#deck${d} .mode`],how:['Toca el botón VINYL del deck para cambiarlo a JOG (y al revés).','VINYL: tocar el disco lo detiene, como un vinilo. JOG: el disco solo corrige la velocidad.'],flx:'En la FLX4: la parte de arriba del jog es VINYL y el borde es JOG, sin cambiar nada.'},
+ low:{t:'Perilla LOW (graves)',sel:d=>d==='AB'?['.ch[data-id=A] [data-k=low]','.ch[data-id=B] [data-k=low]']:[`.ch[data-id=${d}] [data-k=low]`],how:['Busca en el mezclador la perilla LOW del canal (la de la raya roja).','Arrástrala hacia abajo para girarla a la izquierda: los graves desaparecen (“kill”).','Arrástrala hacia arriba para volver, o haz doble toque para dejarla al centro.'],flx:'Perilla LOW del canal: la cuarta de arriba hacia abajo (TRIM, HI, MID, LOW).'},
+ cfx:{t:'CFX (filtro)',sel:d=>[`.ch[data-id=${d}] [data-k=filter]`],how:['Es la última perilla del canal (raya verde).','A la izquierda: suena “bajo el agua” (pasa-bajos). A la derecha: suena “por radio” (pasa-altos).','Doble toque la deja al centro.'],flx:'Perilla CFX de cada canal, bajo las perillas de EQ.'},
+ trim:{t:'TRIM (volumen de entrada)',sel:d=>[`.ch[data-id=${d}] [data-k=gain]`],how:['Es la primera perilla del canal.','Súbela o bájala mirando el vúmetro del canal: que llegue al amarillo sin quedarse en rojo.'],flx:'Perilla TRIM, arriba de cada canal.'},
+ counter:{t:'Contador de compases',sel:d=>[`#deck${d} .cnt`],how:['Bajo el título del deck aparece COMPÁS.BEAT: 3.2 = compás 3, beat 2.','Cada compás tiene 4 beats (4 bombos).'],flx:'Se mira en la pantalla de DECKS.'},
+ pitch:{t:'Pitch / TEMPO',sel:d=>[`#deck${d} .fader.pitch`],how:['Es el fader vertical al costado del disco.','Hacia arriba = más lento (−). Hacia abajo = más rápido (+).','Muévelo de a poco y escucha 4 beats antes de volver a moverlo.'],flx:'Fader TEMPO al costado de cada deck de la FLX4.'},
+ nudge:{t:'Empujar o frenar (◀ ▶)',sel:d=>[`#deck${d} .nud`],how:['Mantén ▶ para adelantar un poco el tema, o ◀ para atrasarlo, mientras escuchas los bombos.','Suelta cuando los bombos de A y B suenen como uno solo.'],flx:'Gira el borde del jog: hacia adelante empuja, hacia atrás frena.'},
+ sync:{t:'BEAT SYNC',sel:d=>[`#deck${d} .sync`],how:['Toca BEAT SYNC en el deck que quieres igualar al otro.','Iguala el tempo y la fase una vez; si mueves el pitch del otro deck, no lo sigue.'],flx:'Botón BEAT SYNC, arriba del fader TEMPO.'},
+ pads:{t:'Pads y hot cues',sel:d=>[`#deck${d} .pads`],how:['Asegúrate de estar en modo HOT CUE (botón sobre los pads).','Toca un pad vacío para guardar un punto; tócalo de nuevo para saltar ahí.','Mantén el pad 1 segundo (o SHIFT + pad) para borrarlo.'],flx:'Los 8 pads de cada deck en modo HOT CUE.'},
+ l4:{t:'Loop de 4 beats',sel:d=>[`#deck${d} .l4`],how:['Toca 4 BEAT/EXIT, arriba del disco, para repetir 4 beats.','Tócalo otra vez para salir del loop.'],flx:'Botón 4 BEAT/EXIT de la sección LOOP de la FLX4.'},
+ fader:{t:'Fader de canal',sel:d=>[`.ch[data-id=${d}] .chfader`],how:['Es el fader vertical de cada canal en el mezclador.','Bájalo hasta abajo para que ese deck deje de sonar.'],flx:'Fader de canal (CH 1 / CH 2) de la FLX4.'},
+ settings:{t:'Ajustes',sel:()=>['#btnSet'],how:['Toca ⚙ arriba a la derecha y activa la opción.','O usa “Preparar decks”, que lo deja listo.'],flx:'Se cambia en la pantalla de DECKS.'},
+ phase:{t:'Fase y frases',sel:()=>['#phaseC','#coachTxt'],how:['Mira la barra de fase arriba a la izquierda: verde = bombos juntos; rojo = separados.','El coach, al lado, te dice si el deck que entra va rápido, lento, adelantado o atrasado.'],flx:'Se mira en la pantalla de DECKS.'}
+};
+const HRULES=[[/TAP/,'tap'],[/curva|SUAVE/,'curve'],[/crossfader/i,'xf'],[/Preparar decks|Carga|CARGAR/,'load'],[/LOW/,'low'],[/CFX|filtro/i,'cfx'],[/TRIM/,'trim'],[/contador de compases/,'counter'],[/pitch/i,'pitch'],[/◀/,'nudge'],[/modo JOG|modo VINYL/,'mode'],[/disco|jog/i,'platter'],[/SYNC/,'sync'],[/4 BEAT|loop/i,'l4'],[/pad|HOT CUE/i,'pads'],[/fader de A|fader/,'fader'],[/Ocultar BPM|Ajustes/,'settings'],[/\bCUE\b/,'cue'],[/PLAY|play|Reproduce|Lanza|Pausa/,'play'],[/fase|compás|frase|graves/i,'phase']];
+function helpKeys(txt){const ks=[];for(const [re,k] of HRULES)if(re.test(txt)&&!ks.includes(k))ks.push(k);return ks.slice(0,2);}
+function helpDeck(txt){const a=/\bA\b/.test(txt),b=/\bB\b/.test(txt);return a&&b?'AB':b?'B':'A';}
+let HL={els:[],until:0},HELPSTEP={key:'',t0:0,nag:false};
+function hlShow(sels){
+ hlHide();const box=$('#hlLayer');const els=sels.map(s=>{try{return document.querySelector(s);}catch(e){return null;}}).filter(e=>e&&e.offsetParent!==null);
+ if(!els.length){toast('No veo ese control en pantalla: prueba con el mixer completo o cierra los paneles.',2500);return;}
+ els[0].scrollIntoView({behavior:'smooth',block:'center'});
+ HL={els,until:T()+9};box.innerHTML=els.map(()=>'<div class="hlRing"></div>').join('');box.hidden=false;}
+function hlHide(){HL.els=[];const b=$('#hlLayer');if(b){b.hidden=true;b.innerHTML='';}}
+function hlTick(){if(!HL.els.length)return;if(T()>HL.until)return hlHide();const rings=$$('#hlLayer .hlRing');HL.els.forEach((e,i)=>{const r=e.getBoundingClientRect(),g=rings[i];if(!g)return;g.style.left=(r.left-8)+'px';g.style.top=(r.top-8)+'px';g.style.width=(r.width+16)+'px';g.style.height=(r.height+16)+'px';});}
+function curStepText(){if(RUN&&!RUN.done&&!$('#pracCard').hidden){const g=RUN.d.goals[RUN.step];return g?g.t:'';}if(LES!=null){const L=LESSONS[LES];return L&&L.steps[LSTEP]?L.steps[LSTEP].t:'';}return'';}
+function showHelp(){
+ const txt=curStepText();if(!txt){toast('Abre una lección o práctica para ver la ayuda del paso.',2000);return;}
+ const ks=helpKeys(txt),d=helpDeck(txt);fullMixerForLesson();
+ const parts=ks.map(k=>HELP[k]);const box=$('#helpBox');
+ box.innerHTML=`<div class="hbH"><b>❓ Cómo hacer este paso</b><button class="x" id="hbX" aria-label="Cerrar">✕</button></div><p class="hbStep">${esc(txt)}</p>
+ ${parts.length?parts.map(h=>`<h4>${esc(h.t)}</h4><ol>${h.how.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="hbF">🎛 <b>En tu FLX4:</b> ${esc(h.flx)}</p>`).join(''):'<p>Sigue el texto del paso y mira el coach en la parte de arriba: te dice qué ajustar.</p>'}
+ <div class="brow">${parts.length?'<button class="btn acc" id="hbShow">👉 Muéstrame dónde</button>':''}<button class="btn" id="hbSkip">Saltar este paso</button><button class="btn ai" id="hbAI">🧠 Pregúntale al coach</button></div><div class="aiout" id="hbOut"></div>`;
+ box.hidden=false;HELPSTEP.nag=false;$('#helpFab')&&$('#helpFab').classList.remove('nag');
+ $('#hbX').onclick=()=>{box.hidden=true;hlHide();};
+ if($('#hbShow'))$('#hbShow').onclick=()=>hlShow(ks.flatMap(k=>HELP[k].sel(d)));
+ $('#hbSkip').onclick=()=>{box.hidden=true;hlHide();if(RUN&&!RUN.done&&!$('#pracCard').hidden){RUN.step++;if(RUN.step>=RUN.d.goals.length)finishDrill();else renderRun();}else{const b=$('#lcSkip');if(b)b.click();}};
+ $('#hbAI').onclick=()=>askAI(aiPrompt('Estoy atascado en este paso de una lección de DECKS: "'+txt+'". Explícame en pasos muy simples qué hacer, qué debería escuchar y cómo hacerlo con la controladora Pioneer DDJ-FLX4 si aplica.',coachContext()),$('#hbOut'),$('#hbAI'));
+ if(parts.length)hlShow(ks.flatMap(k=>HELP[k].sel(d)));
+}
+let lessonMx=false;
+function fullMixerForLesson(){if(!RB.on)return;document.body.classList.remove('mx-compact','mx-hidden');document.body.classList.add('lesMx');lessonMx=true;}
+function helpTick(){
+ hlTick();
+ const active=(LES!=null&&!$('#lessonCard').hidden)||(RUN&&!RUN.done&&!$('#pracCard').hidden);
+ const fab=$('#helpFab');if(fab)fab.hidden=!active;
+ if(active&&RB.on&&!lessonMx)fullMixerForLesson();
+ if(!active&&lessonMx){lessonMx=false;document.body.classList.remove('lesMx');rbApply();const hb=$('#helpBox');if(hb)hb.hidden=true;hlHide();}
+ if(!active)return;
+ const key=(RUN&&!$('#pracCard').hidden?'r'+RUN.d.id+':'+RUN.step:'l'+LES+':'+LSTEP);
+ if(key!==HELPSTEP.key){HELPSTEP={key,t0:T(),nag:false};const hb=$('#helpBox');if(hb&&!hb.hidden)hb.hidden=true;hlHide();if(fab)fab.classList.remove('nag');return;}
+ if(!HELPSTEP.nag&&T()-HELPSTEP.t0>40){HELPSTEP.nag=true;if(fab)fab.classList.add('nag');toast('¿Te ayudo con este paso? Toca ❓ AYUDA.',3500);}
+}
+function helpMount(){
+ const fab=document.createElement('button');fab.id='helpFab';fab.hidden=true;fab.textContent='❓ AYUDA';fab.onclick=showHelp;document.body.appendChild(fab);
+ const hb=document.createElement('div');hb.id='helpBox';hb.hidden=true;document.body.appendChild(hb);
+ const hl=document.createElement('div');hl.id='hlLayer';hl.hidden=true;document.body.appendChild(hl);
+ const lb=$('#lessonCard .lcBtns');if(lb){const b=document.createElement('button');b.textContent='❓ Ayuda';b.onclick=showHelp;lb.prepend(b);}
+ const pb=$('#pracCard .lcBtns');if(pb){const b=document.createElement('button');b.textContent='❓ Ayuda';b.onclick=showHelp;pb.prepend(b);}
+ setInterval(()=>{try{helpTick();}catch(e){}},200);
+ document.addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.repeat)return;if(e.key==='t'||e.key==='T'){const t=$('#tap');if(t){t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));}}});
+}
+
 /* ---------- MONTAJE DEL DOM ---------- */
 function mount(){
  const bar=document.createElement('section');bar.id='pulseBar';
@@ -1340,9 +1416,9 @@ function mount(){
  const lc=$('#lessonCard');new MutationObserver(()=>{if(!lc.hidden&&RUN){pc.hidden=true;RUN=null;}}).observe(lc,{attributes:true,attributeFilter:['hidden']});
  {const fb=$('#mLoad .filebtn');if(fb){const l=document.createElement('label');l.className='filebtn';l.style.marginTop='8px';l.textContent='📂 Cargar carpeta completa a la biblioteca';attachDirPicker(l);fb.after(l);const pm=document.createElement('p');pm.id='ldMsg';pm.className='mut';pm.style.fontSize='12px';l.after(pm);}
   const mb=$('#mLoad .mbox');if(mb){mb.addEventListener('dragover',e=>e.preventDefault());mb.addEventListener('drop',async e=>{e.preventDefault();importFiles(await filesFromDrop(e.dataTransfer));});}}
- renderLoaderLib();renderBar(true);rbMount();
+ renderLoaderLib();renderBar(true);rbMount();helpMount();
 }
 mount();
 ['keydown','keyup'].forEach(t=>document.addEventListener(t,e=>{if(/^(TEXTAREA|SELECT|INPUT)$/.test(e.target.tagName))e.stopImmediatePropagation();},true));
-window.PULSE={_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
+window.PULSE={anJob,_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
 })();
