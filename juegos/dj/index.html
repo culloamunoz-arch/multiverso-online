@@ -573,14 +573,17 @@ class Deck{
  setFilter(v){const f=this.filt,t=ctx.currentTime;if(Math.abs(v)<0.03){f.type='lowpass';f.frequency.setTargetAtTime(22000,t,0.01);f.Q.value=0;}else if(v<0){f.type='lowpass';f.frequency.setTargetAtTime(20000*Math.pow(0.012,-v),t,0.01);f.Q.value=5;}else{f.type='highpass';f.frequency.setTargetAtTime(20*Math.pow(260,v),t,0.01);f.Q.value=5;}}
  async loadBuffer(buf,meta){
   this.playing=false;this.send({t:'play',v:false,hard:true});
-  this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=true;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=[null,null,null,null,null,null,null,null];this.cuePrev=false;
+  this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=false;this.bpm=0;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=[null,null,null,null,null,null,null,null];this.cuePrev=false;
   let L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
   if(workletOK){const l2=new Float32Array(L),r2=new Float32Array(R);this.send({t:'load',L:l2,R:r2},[l2.buffer,r2.buffer]);}else this.send({t:'load',L,R});
   this.send({t:'tempo',v:this.tempo()});
-  this.peaks=computePeaks(buf);
-  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}
-  else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}
-  this.cue=this.firstBeat*this.sr;this.seek(this.cue);
+  this.preAn=null;this.analyzing=true;this.ui();
+  const job=window.PULSE&&PULSE.anJob?await PULSE.anJob(buf,meta):null;
+  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
+  else{this.peaks=computePeaks(buf);
+  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;this.analyzing=false;}
+  else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}}
+  this.loaded=true;this.cue=this.firstBeat*this.sr;this.seek(this.cue);
   this.buildVinyl();this.renderOv();this.ui();ev('load'+this.id);if(window.PULSE)PULSE.onLoad(this);
  }
  seek(p){if(!this.loaded)return;p=clamp(p,0,this.len-2);this.send({t:'seek',v:p});this.pos=p;this.lastT=performance.now();}
