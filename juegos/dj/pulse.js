@@ -1140,7 +1140,7 @@ async function midiInit(manual){
  MIDI.acc.onstatechange=midiBind;midiBind();
 }
 function midiBind(){
- if(!MIDI.acc)return;const all=[...MIDI.acc.inputs.values()],outs=[...MIDI.acc.outputs.values()];
+ if(!MIDI.acc)return;const real=p=>!/midi through/i.test(p.name||'');const all=[...MIDI.acc.inputs.values()].filter(real),outs=[...MIDI.acc.outputs.values()].filter(real);
  const pick=l=>{const f=l.filter(p=>/flx4|ddj/i.test(p.name||''));return f.length?f:l;};
  MIDI.ins.forEach(i=>{i.onmidimessage=null;});MIDI.ins=pick(all);MIDI.outs=pick(outs);
  MIDI.ins.forEach(i=>{i.onmidimessage=onMidi;});
@@ -1249,7 +1249,7 @@ function midiModal(){
  <p style="font-size:13px;line-height:1.5" class="mut">Responden: PLAY, CUE, SHIFT, BEAT SYNC, jog (scratch con la parte de arriba, pitch bend con el borde y búsqueda con SHIFT), TEMPO, la sección de loop, los 8 pads (HOT CUE, PAD FX, BEAT JUMP, BEAT LOOP y SAMPLER), TRIM, EQ, CFX, faders de canal, crossfader, CUE de audífonos, BEAT FX (con SHIFT + BEAT ▷ = TAP y SHIFT + BEAT ◁ = AUTO) y el navegador (perilla BROWSE y LOAD 1/LOAD 2). Las luces de PLAY, CUE, loop y hot cues se encienden según DECKS.</p>
  <div class="brow"><button class="btn acc" id="mdGo">Conectar</button><label class="btn"><input type="checkbox" id="mdInv" ${MIDI.inv?'checked':''}> Invertir TEMPO</label></div>
  <h3>Últimas señales</h3><pre class="aiout" id="mdLog" style="font-size:12px;min-height:40px">${esc(MIDI.log.map(x=>x.join(' ')).join('\n'))||'Mueve un control de la FLX4…'}</pre>
- <p class="mut" style="font-size:12px">El audio sale por la tarjeta de sonido de Windows. Para escuchar por la FLX4, elígela como salida de sonido en Configuración de Windows → Sistema → Sonido. Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p></div>`;
+ <p class="mut" style="font-size:12px">${/Linux/.test(navigator.userAgent)?'El audio sale por la salida de sonido del sistema. Para escuchar por la FLX4, elígela en Menú → Sonido → Salida (DDJ-FLX4).':'El audio sale por la tarjeta de sonido de Windows. Para escuchar por la FLX4, elígela como salida de sonido en Configuración de Windows → Sistema → Sonido.'} Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p></div>`;
  m.classList.add('open');$('#mdGo').onclick=()=>midiInit(true);$('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
 }
 
