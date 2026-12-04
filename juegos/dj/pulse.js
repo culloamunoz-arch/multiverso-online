@@ -1252,6 +1252,7 @@ function midiModal(){
  <div class="brow"><button class="btn acc" id="mdGo">Conectar</button><label class="btn"><input type="checkbox" id="mdInv" ${MIDI.inv?'checked':''}> Invertir TEMPO</label></div>
  <h3>Últimas señales</h3><pre class="aiout" id="mdLog" style="font-size:12px;min-height:40px">${esc(MIDI.log.map(x=>x.join(' ')).join('\n'))||'Mueve un control de la FLX4…'}</pre>
  <p class="mut" style="font-size:12px">Este panel es solo de los <b>controles</b> (MIDI). El <b>sonido</b> (monitores y audífonos) se elige en <b>🔊 Salida de audio</b>: ahí puedes escoger la FLX4, repartir monitores 1-2 y audífonos 3-4 y hacer pruebas. Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p>
+ <p class="mut" style="font-size:12px">¿Un botón no responde (por ejemplo SMART CFX o SMART FADER)? Con este panel abierto púlsalo y mira “Últimas señales”: ahí aparece el código exacto del botón, que sirve para añadirlo.</p>
  <div class="brow"><button class="btn acc" id="mdRoute">🔊 Abrir salida de audio</button></div></div>`;
  m.classList.add('open');$('#mdRoute').onclick=()=>{m.classList.remove('open');if(window.ROUTE)ROUTE.open();};$('#mdGo').onclick=()=>midiInit(true);$('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
 }
