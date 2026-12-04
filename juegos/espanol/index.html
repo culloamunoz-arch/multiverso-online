@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clases de español</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cálida, clara, de profe cercana; letra grande para una alumna adulta
+   IDEA: una pizarra de clase que avanza bloque a bloque, con reloj
+   PICTURE: la diapositiva del bloque activo, grande, con su contenido interactivo
+   COLOUR and TYPE: azul mar profundo + amarillo sol + blanco; Lexend títulos, Atkinson cuerpo
+   LAYOUT: barra de clases arriba, diapositiva al centro, controles abajo */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f7,#0b1d24);--card:light-dark(#fff,#12303b);--ink:light-dark(#10232b,#eef4f5);--mut:light-dark(#53666d,#9fb6bd);--sea:#0f4c5c;--sun:#f2b134;--line:light-dark(#dbe3e6,#24485462);--ok:#2f8f5b;--bad:#c4473a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Lexend,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.pri{background:var(--sun);color:#10232b;border-color:var(--sun);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png"><meta name="theme-color" content="#0f4c5c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Español"><script src="../../visit.js" data-game="espanol" defer></script>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);color:#fff;padding:18px max(4vw,16px) 14px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(24px,4vw,34px)}
+header p{margin:4px 0 0;color:#cfe3e8;font-size:15px}
+.cls{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px}
+.cls button{flex:none;background:#ffffff14;color:#fff;border-color:#ffffff33;min-width:52px}
+.cls button.on{background:var(--sun);color:#10232b;border-color:var(--sun);font-weight:700}
+.cls .wk{flex:none;align-self:center;color:#9fc4cd;font-size:13px;padding:0 4px 0 10px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button,.tools a{background:transparent;color:#fff;border-color:#ffffff55}
+.home{color:#cfe3e8;font-size:14px;text-decoration:none;display:inline-block;margin-bottom:6px}
+.mode{display:inline-flex;border:1px solid #ffffff55;border-radius:12px;overflow:hidden}
+.mode button{border:0;border-radius:0;background:transparent;color:#fff}
+.mode button.on{background:#fff;color:var(--sea);font-weight:700}
+body.alu .pf{display:none}body:not(.alu) .al{display:none}
+</style>
+<header>
+  <div class="top">
+    <div><a class="home" href="../">← Multiverso</a><h1 id="ttl">Clases de español</h1><p id="sub">12 clases · 60 minutos · 3 por semana</p></div>
+    <div class="tools"><div class="mode" role="group" aria-label="Modo"><button id="mP">Profe</button><button id="mA">Alumna</button></div><button id="bPiz" class="pf">Pizarra</button><button id="bFal">Falsos amigos</button><button id="bSeg" class="pf">Seguimiento</button></div>
+  </div>
+  <nav class="cls" id="cls" aria-label="Clases"></nav>
+</header>
+
+<style>
+.stage{max-width:1100px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+.steps{display:flex;gap:6px;margin-bottom:14px}
+.steps button{flex:1;padding:6px 4px;font-size:14px;line-height:1.2;background:var(--card)}
+.steps button.on{border-color:var(--sea);box-shadow:inset 0 -4px 0 var(--sun);font-weight:700}
+.steps small{display:block;color:var(--mut);font-size:13px}
+.deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;scrollbar-width:none}
+.deck::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,34px);min-height:430px}
+.sl h2{font-size:clamp(26px,3.6vw,40px);margin-bottom:6px}
+.sl .k{color:var(--mut);font-size:15px;margin:0 0 18px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
+.clock{font:700 clamp(28px,5vw,40px)/1 Lexend,sans-serif;font-variant-numeric:tabular-nums}
+.clock.low{color:var(--bad)}
+@media(max-width:600px){.steps small{display:none}.steps button{font-size:12px;padding:6px 2px;hyphens:auto;overflow-wrap:anywhere}}
+</style>
+<main class="stage pf">
+  <div class="steps" id="steps"></div>
+  <div class="deck" id="deck"></div>
+  <div class="bar">
+    <button id="prev">← Anterior</button>
+    <div style="display:flex;gap:10px;align-items:center"><span class="clock" id="clock">10:00</span><button id="tg">Iniciar</button><button id="rs" aria-label="Reiniciar reloj">↺</button></div>
+    <button id="next" class="pri">Siguiente →</button>
+  </div>
+</main>
+
+<style>
+.alw{max-width:860px;margin:0 auto;padding:18px max(4vw,16px) 48px;display:grid;gap:16px}
+.ac{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,30px)}
+.ac h2{font-size:clamp(22px,3vw,30px);margin-bottom:4px}
+.ac h2 small{font:400 15px "Atkinson Hyperlegible",sans-serif;color:var(--mut);margin-left:6px}
+a.pri{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:12px;text-decoration:none}
+.score{font:700 20px Lexend,sans-serif;color:var(--ok)}
+</style>
+<div class="alw al" id="alu"></div>
+<style>
+.dlg{display:grid;gap:10px}
+.ln{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border-radius:14px;background:light-dark(#eef4f5,#0e2730)}
+.ln.b{background:light-dark(#fff6e0,#2a2a1b)}
+.ln button{min-height:40px;padding:4px 12px;font-size:14px}
+.ln .t{font-size:19px}
+.hide .ln .t{filter:blur(7px)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:17px}
+th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+th{font-family:Lexend,sans-serif;font-size:14px;color:var(--mut);font-weight:600}
+td.cv{cursor:pointer}
+.prac td.cv{color:transparent;background:light-dark(#eef4f5,#0e2730);border-radius:8px}
+.prac td.cv.shown{color:inherit;background:transparent}
+.note{background:light-dark(#fff6e0,#2a2a1b);border-radius:12px;padding:12px 14px;margin-top:14px}
+.qz{margin-top:18px}.qz p{font-weight:700;margin:0 0 8px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts .ok{background:var(--ok);color:#fff;border-color:var(--ok)}.opts .no{background:var(--bad);color:#fff;border-color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.fc{min-height:84px;font-size:18px;border-radius:14px;border:2px solid var(--line)}
+.fc.it{background:var(--sea);color:#fff;border-color:var(--sea)}
+.fc small{display:block;font-size:13px;opacity:.7}
+textarea{width:100%;min-height:110px;font-family:inherit;font-size:16px;line-height:1.5;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:12px}
+ul.q{padding-left:20px;font-size:19px}ul.q li{margin:6px 0}
+.big{font:600 clamp(22px,3vw,30px)/1.25 Lexend,sans-serif;margin:16px 0}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<style>
+.ov{position:fixed;inset:0;background:#0b1d24cc;display:none;align-items:center;justify-content:center;padding:12px;z-index:9}
+.ov.on{display:flex}
+.box{background:var(--card);color:var(--ink);border-radius:18px;width:min(1000px,100%);max-height:94vh;overflow:auto;padding:18px}
+.box .hd{position:sticky;top:-18px;background:var(--card);padding:6px 0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+#cv{width:100%;height:60vh;background:#fff;border-radius:12px;touch-action:none;border:1px solid var(--line)}
+.sw{width:44px;height:44px;border-radius:50%;padding:0}
+.scroll{overflow-x:auto}
+.xx{position:fixed;top:12px;right:12px;z-index:10;width:52px;height:52px;border-radius:50%;background:var(--sun);color:#10232b;border:0;font-size:24px;font-weight:700;display:none}
+.ov.on~.xx,body.mod .xx{display:block}
+</style>
+<button class="xx" id="xx" aria-label="Cerrar">✕</button>
+<div class="ov" id="oPiz"><div class="box"><div class="hd"><h3>Pizarra</h3><div class="row" style="margin:0"><button class="sw" data-c="#10232b" style="background:#10232b" aria-label="Negro"></button><button class="sw" data-c="#c4473a" style="background:#c4473a" aria-label="Rojo"></button><button class="sw" data-c="#0f4c5c" style="background:#0f4c5c" aria-label="Azul"></button><button class="sw" data-c="#2f8f5b" style="background:#2f8f5b" aria-label="Verde"></button><button id="clr">Borrar</button><button data-x>Cerrar</button></div></div><canvas id="cv"></canvas></div></div>
+<div class="ov" id="oFal"><div class="box"><div class="hd"><h3>Falsos amigos</h3><button data-x>Cerrar</button></div><p class="k">Toca la palabra para ver qué significa en cada idioma.</p><div class="cards" id="fal"></div></div></div>
+<div class="ov" id="oSeg"><div class="box"><div class="hd"><h3>Seguimiento de clases</h3><div class="row" style="margin:0"><button id="cp">Copiar resumen</button><button id="bk">Copiar respaldo</button><button data-x>Cerrar</button></div></div><p class="k">Se guarda solo en este navegador. Para pasar tus notas a otro equipo: «Copiar respaldo» aquí, y en el otro equipo pega el texto abajo y toca «Restaurar».</p><div class="scroll"><table id="seg"></table></div><textarea id="rtx" placeholder="Pega aquí un respaldo" style="margin-top:14px;min-height:70px"></textarea><div class="row"><button id="rst">Restaurar</button><span class="k" id="rmsg"></span></div></div></div>
+
+<script>
+{
+const C=[
+{w:1,t:"Saludos y diagnóstico",m:"Saludar, despedirse, tú y usted.",warm:["¿Cómo se llama?","¿Para qué quiere aprender español?","¿Cómo aprendió los otros idiomas?","¿Qué le aburre en una clase?"],
+d:[["A","¡Hola! Buenos días. Me llamo Paula. ¿Y usted?"],["B","Hola, Paula. Me llamo Amira. Mucho gusto."],["A","Encantada. ¿De dónde es usted?"],["B","Soy italiana, pero mi padre es de Túnez. ¿Y tú?"],["A","Yo soy chilena. Vivo aquí desde hace unos años."],["B","¡Qué bien! Hasta luego."],["A","Chao, nos vemos."]],
+g:{t:"Tú y usted",h:["","Informal","Formal"],r:[["Español","tú","usted"],["Italiano","tu","Lei"],["Ejemplo","¿Y tú?","¿Y usted?"]]},
+n:"Saludos: hola, buenos días, buenas tardes, buenas noches. Despedidas: chao, adiós, hasta luego, nos vemos.",
+q:[["Con una persona mayor que no conoces dices…",["¿Y tú?","¿Y usted?"],1],["«Buenas noches» se usa…",["al llegar y al irse de noche","solo al acostarse"],0]],
+v:[["Mucho gusto","Piacere"],["Encantada","Piacere"],["Hasta luego","A dopo"],["Nos vemos","Ci vediamo"],["Buenos días","Buongiorno"],["¿De dónde es?","Di dov'è?"]],
+j:"Juego de roles: tú llegas a la cooperativa y ella te recibe. Luego al revés.",tar:"Escribir 5 saludos y 5 despedidas. Mandar un audio de WhatsApp de 30 segundos presentándose."},
+{w:1,t:"El verbo ser y la pronunciación",m:"Conjugar ser y pronunciar j, ll, h, z.",warm:["¿Cómo está hoy?","¿Qué hizo ayer?","¿Practicó con el audio?"],
+d:[["A","¿Usted es profesora?"],["B","No, soy intérprete. ¿Y tú?"],["A","Yo soy chilena y soy profesora de español."],["B","¿Tus amigos son chilenos también?"],["A","Algunos son chilenos y otros son italianos."]],
+g:{t:"Ser",h:["Persona","Ser","Ejemplo"],r:[["yo","soy","Soy italiana."],["tú","eres","¿Eres chilena?"],["él / ella / usted","es","Ella es intérprete."],["nosotros/as","somos","Somos amigas."],["ellos / ustedes","son","Son de Túnez."]]},
+n:"Pronunciación: j y g (ante e, i) suenan fuerte, de garganta: jamón, gente. La h es muda: hola. La z suena como s en Latinoamérica: zapato. No hay consonantes dobles: profesora.",
+q:[["Ella ___ intérprete.",["es","eres","son"],0],["Nosotras ___ amigas.",["somos","son","sois"],0],["¿Tú ___ chilena?",["es","eres","soy"],1]],
+v:[["jamón","prosciutto"],["gente","gente"],["hablar","parlare"],["llamarse","chiamarsi"],["zapato","scarpa"],["profesora","professoressa"]],
+j:"Dictado de nombres: tú deletreas una ciudad, ella la escribe. Después al revés.",tar:"Completar 10 frases con ser. Grabarse leyendo 10 palabras con j, ll y h."},
+{w:1,t:"Mi tarjeta de presentación",m:"Presentarse en un minuto.",warm:["¿Cómo estuvo su semana?","¿Qué palabra nueva recuerda?"],
+d:[["A","¿Cuántos idiomas hablas?"],["B","Hablo italiano, árabe, francés e inglés."],["A","¡Qué increíble! ¿Y a qué te dedicas?"],["B","Soy intérprete en una cooperativa."],["A","¿Y por qué quieres aprender español?"],["B","Porque me encanta la cultura latina."]],
+g:{t:"Nacionalidades",h:["País","Masculino","Femenino"],r:[["Italia","italiano","italiana"],["Túnez","tunecino","tunecina"],["Francia","francés","francesa"],["Chile","chileno","chilena"],["Inglaterra","inglés","inglesa"]]},
+n:"Actividad: ella dibuja en la Pizarra su tarjeta de presentación (nombre, países, idiomas, trabajo) y se presenta con ella.",
+q:[["Ella es de Francia: es…",["francés","francesa"],1],["«¿A qué te dedicas?» pregunta por…",["tu trabajo","tu edad"],0]],
+v:[["intérprete","interprete"],["idioma","lingua"],["trabajo","lavoro"],["jubilado","pensionato"],["enfermera","infermiera"],["portugués","portoghese"]],
+j:"¿Quién soy?: tú piensas en un famoso; ella pregunta «¿Eres italiano?» y tú solo dices sí o no.",tar:"Escribir un párrafo de 5 a 7 frases presentándose. Es el primer texto del Diario."},
+{w:2,t:"Mi familia",m:"Hablar de la familia con posesivos.",warm:["¿Tiene fotos de su familia?","¿Quién vive con usted?"],
+d:[["A","¿Quién es esta señora?"],["B","Es mi madre. Es italiana, de Génova."],["A","¿Y este señor?"],["B","Es mi padre. Es tunecino. Está jubilado."],["A","¿Tienes hermanos?"],["B","Sí, tengo dos hermanos y una hermana. Y tengo tres hijos."],["A","¡Qué familia tan grande!"]],
+g:{t:"Posesivos",h:["Persona","Una cosa","Varias"],r:[["yo","mi madre","mis hijos"],["tú","tu padre","tus hermanos"],["él / ella / usted","su casa","sus fotos"],["nosotros","nuestro abuelo","nuestros primos"]]},
+n:"Ojo: en español no va artículo antes del posesivo. «Mi madre», no «la mi madre» (en italiano: la mia mamma).",
+q:[["¿Cuál es correcta?",["la mi madre","mi madre"],1],["Ellos son ___ hijos.",["mi","mis"],1]],
+v:[["madre","madre"],["hermano","fratello"],["hijo","figlio"],["abuela","nonna"],["esposo","marito"],["suegra","suocera"],["nieto","nipote"],["primo","cugino"]],
+j:"Árbol genealógico: ella lo dibuja en la Pizarra y lo explica.",tar:"Traer 3 fotos de la familia y escribir una frase de cada una."},
+{w:2,t:"El presente regular",m:"Conjugar verbos -ar, -er, -ir.",warm:["¿Qué hace los lunes?","¿Trabaja hoy?"],
+d:[["A","¿Dónde vives?"],["B","Vivo en el centro, cerca de la estación."],["A","¿Trabajas todos los días?"],["B","Trabajo de lunes a viernes. Los sábados cocino para mi familia."],["A","¿Y qué comen?"],["B","Comemos cuscús, pasta… ¡de todo!"]],
+g:{t:"Presente regular",h:["Persona","hablar","comer","vivir"],r:[["yo","hablo","como","vivo"],["tú","hablas","comes","vives"],["él / ella / usted","habla","come","vive"],["nosotros/as","hablamos","comemos","vivimos"],["ellos / ustedes","hablan","comen","viven"]]},
+n:"Compárelo con parlo, parli, parla, parliamo, parlano. La trampa está en nosotros: -amos, -emos, -imos.",
+q:[["Nosotros ___ en Milán.",["vivemos","vivimos"],1],["Yo ___ español.",["hablo","parlo"],0],["Ellos ___ pasta.",["comen","comon"],0]],
+v:[["trabajar","lavorare"],["estudiar","studiare"],["beber","bere"],["escribir","scrivere"],["leer","leggere"],["cocinar","cucinare"]],
+j:"Tarjetas de verbos: toque «Otro verbo» y arme una frase sobre usted misma.",tar:"Conjugar 8 verbos en una tabla y escribir una frase con cada uno.",verbs:1},
+{w:2,t:"Un día normal: ser y estar",m:"Contar la rutina y distinguir ser y estar.",warm:["¿A qué hora se levantó hoy?","¿Cómo está: cansada, contenta?"],
+d:[["A","Me levanto a las siete y desayuno café con leche."],["A","A las nueve trabajo en la cooperativa."],["A","Almuerzo a la una. En la tarde estudio español."],["A","En la noche ceno con mi familia y leo un poco."],["A","Me acuesto a las once."]],
+g:{t:"Ser y estar",h:["","Ser","Estar"],r:[["Para qué","identidad, origen, profesión","lugar, estado, ánimo"],["Ejemplo","Soy italiana.","Estoy en Milán."],["Ejemplo","Es intérprete.","Está cansada."],["Ejemplo","Es simpática (siempre).","Está contenta (hoy)."]]},
+n:"En italiano solo existe essere, por eso cuesta. Pista: si cambia o dice dónde, casi siempre es estar.",
+q:[["Hoy ___ muy cansada.",["soy","estoy"],1],["Mi padre ___ de Túnez.",["es","está"],0],["La farmacia ___ en la esquina.",["es","está"],1],["Ella ___ muy simpática.",["es","está"],0]],
+v:[["levantarse","alzarsi"],["desayunar","fare colazione"],["almorzar","pranzare"],["cenar","cenare"],["acostarse","andare a letto"],["ducharse","fare la doccia"]],
+j:"Las horas: tú dices «son las tres y media» y ella cuenta qué hace a esa hora.",tar:"Escribir su rutina en el Diario (8 a 10 frases) y grabarla en audio."},
+{w:3,t:"En el restaurante",m:"Pedir comida y la cuenta.",warm:["¿Qué comió ayer?","¿Cuál es su plato favorito?"],
+d:[["A","Buenas noches. ¿Mesa para dos?"],["B","Sí, por favor."],["A","Aquí está la carta. ¿Qué van a tomar?"],["B","Una botella de agua sin gas y un vino tinto, por favor."],["A","¿Y para comer?"],["B","Para mí, una ensalada y el pescado. ¿Viene con papas?"],["A","Sí, con papas fritas o puré."],["B","Puré, por favor. ¿Me trae la cuenta después?"],["A","Claro que sí."]],
+g:{t:"Pedir con cortesía",h:["Para…","Frase"],r:[["pedir","Quiero… / Me gustaría…, por favor"],["preguntar","¿Viene con…? ¿Tiene…?"],["pagar","¿Me trae la cuenta, por favor?"],["agradecer","Muchas gracias, muy rico todo."]]},
+n:"Dato cultural: en Chile se toma «once» en la tarde (té con pan), y se comen empanadas, completos y asado.",
+q:[["Para pagar dices…",["¿Me trae la cuenta?","¿Me trae la carta?"],0],["En Chile «patata» se dice…",["papa","pera"],0]],
+v:[["la carta","il menù"],["la cuenta","il conto"],["la propina","la mancia"],["el postre","il dolce"],["la papa","la patata"],["el jugo","il succo"]],
+j:"Juego de roles: tú eres la mesera, ella la clienta. Luego cambian.",tar:"Escribir el menú de su restaurante ideal con precios."},
+{w:3,t:"El verbo gustar",m:"Decir qué le gusta y qué no.",warm:["¿Qué le gusta hacer el fin de semana?","¿Hay alguna comida que no le guste?"],
+d:[["A","¿Te gusta el café?"],["B","Sí, me encanta. Pero no me gusta el té."],["A","¿Y a tus hijos qué les gusta?"],["B","A mi hijo le gusta el fútbol y a mis hijas les gustan los libros."],["A","A mí me gustan mucho las aceitunas."]],
+g:{t:"Gustar",h:["Quién","Una cosa","Varias cosas"],r:[["a mí","me gusta el café","me gustan las aceitunas"],["a ti","te gusta","te gustan"],["a él / ella / usted","le gusta","le gustan"],["a nosotros","nos gusta","nos gustan"],["a ellos / ustedes","les gusta","les gustan"]]},
+n:"Funciona igual que mi piace / mi piacciono. Más fuerte: me encanta. Negativo: no me gusta nada.",
+q:[["A mí me ___ las frutas.",["gusta","gustan"],1],["A ella ___ gusta bailar.",["le","les"],0],["A nosotros nos ___ el cine.",["gusta","gustan"],0]],
+v:[["encantar","adorare"],["aceituna","oliva"],["queso","formaggio"],["pescado","pesce"],["pollo","pollo"],["verduras","verdure"]],
+j:"Dos columnas en la Pizarra: «Me gusta» y «No me gusta». Ella dibuja comidas y las explica.",tar:"10 frases con gustar sobre su familia: «A mi hijo le gusta el fútbol»."},
+{w:3,t:"En el mercado: números",m:"Comprar, preguntar precios, números al 100.",warm:["¿Dónde compra la fruta?","¿Qué compró esta semana?"],
+d:[["B","Buenos días. ¿Cuánto cuestan los tomates?"],["A","Mil quinientos pesos el kilo."],["B","Quiero un kilo, por favor. ¿Y las paltas?"],["A","Están a tres mil. Muy buenas."],["B","Medio kilo, entonces. ¿Cuánto es todo?"],["A","Son tres mil pesos. Aquí tiene su vuelto."]],
+g:{t:"Números que engañan",h:["Número","Español","Italiano"],r:[["40","cuarenta","quaranta"],["50","cincuenta","cinquanta"],["60","sesenta","sessanta"],["70","setenta","settanta"],["100","cien","cento"]]},
+n:"Palta es la forma chilena de aguacate (avocado). Vuelto en Chile; cambio en España.",
+q:[["¿Cuánto ___ los tomates?",["cuesta","cuestan"],1],["50 se dice…",["cinquenta","cincuenta"],1]],
+v:[["barato","economico"],["caro","caro"],["la bolsa","la borsa"],["la docena","la dozzina"],["el vuelto","il resto"],["la palta","l'avocado"]],
+j:"La feria: ponga frutas o fotos con precios. Ella compra y usted da el vuelto.",tar:"Escribir su lista de compras en español y grabar un audio comprando."},
+{w:4,t:"¿Dónde está…? Hay y está",m:"Preguntar y dar direcciones.",warm:["¿Cómo llegó hoy a la clase?","¿Qué hay en su barrio?"],
+d:[["B","Perdone, ¿hay una farmacia por aquí?"],["A","Sí, hay una en la esquina, al lado del banco."],["B","¿Y la estación de tren? ¿Está lejos?"],["A","No, está cerca. Siga derecho dos cuadras y doble a la izquierda."],["B","¿Puedo ir caminando?"],["A","Sí, son unos diez minutos."],["B","Muchas gracias, muy amable."]],
+g:{t:"Hay y está",h:["","Hay","Está / están"],r:[["Para qué","existe algo","dónde está algo concreto"],["Ejemplo","Hay una farmacia.","La farmacia está en la esquina."],["Italiano","c'è / ci sono","è / sono"]]},
+n:"Direcciones: a la derecha, a la izquierda, derecho, cerca, lejos, al lado de, enfrente de, la esquina, la cuadra.",
+q:[["___ un banco en mi calle.",["Hay","Está"],0],["El banco ___ enfrente del parque.",["hay","está"],1]],
+v:[["derecha","destra"],["izquierda","sinistra"],["cerca","vicino"],["lejos","lontano"],["la esquina","l'angolo"],["la cuadra","l'isolato"]],
+j:"Ella dibuja en la Pizarra un mapa de su barrio y explica cómo llegar a un lugar.",tar:"Describir su barrio en 6 frases con hay y está."},
+{w:4,t:"Las preguntas",m:"Hacer preguntas sin ayuda.",warm:["¿Qué quiere saber de mí?","¿Qué pregunta le cuesta más?"],
+d:[["A","¿Cómo te llamas?"],["B","Amira. ¿Y tú, de qué parte de Chile eres?"],["A","De Santiago. ¿Cuándo empezaste a estudiar idiomas?"],["B","Hace muchos años. ¿Por qué viniste a Italia?"],["A","Por trabajo. ¿Cuál es tu idioma favorito?"],["B","¡El español, claro!"]],
+g:{t:"Palabras para preguntar",h:["Español","Italiano"],r:[["¿Qué?","Che cosa?"],["¿Quién?","Chi?"],["¿Dónde?","Dove?"],["¿Cuándo?","Quando?"],["¿Cómo?","Come?"],["¿Cuánto?","Quanto?"],["¿Por qué?","Perché?"],["¿Cuál?","Quale?"]]},
+n:"Las preguntas llevan tilde y se abren con ¿. En italiano no existe: vale la pena insistir.",
+q:[["___ vives? —En Milán.",["¿Dónde","¿Cuándo"],0],["¿___ años tienes?",["Cuántos","Cómo"],0],["¿___ estudias español? —Porque me gusta.",["Por qué","Porque"],0]],
+v:[["preguntar","chiedere"],["responder","rispondere"],["empezar","cominciare"],["venir","venire"],["saber","sapere"],["conocer","conoscere"]],
+j:"20 preguntas: ella averigua algo de tu vida usando solo preguntas.",tar:"Escribir 10 preguntas para una persona que recién conoce."},
+{w:4,t:"Repaso y evaluación",m:"Mostrar todo lo aprendido en el mes.",warm:["¿Qué le gustó del mes?","¿Qué le costó más?"],
+d:[["A","Hola, ¿cómo estás?"],["B","Muy bien. Hoy es la última clase del mes."],["A","¿Qué te gustó más?"],["B","Me gustaron los diálogos y los juegos."],["A","¿Y qué quieres aprender ahora?"],["B","Quiero hablar del pasado y de mi trabajo."]],
+g:{t:"Pauta de evaluación oral",h:["Parte","Minutos"],r:[["Presentarse y la familia","5"],["Contar un día normal","5"],["Restaurante o mercado","10"],["Direcciones con su mapa","5"],["Texto: «Mi vida en Italia»","15"],["Conversación final","10"]]},
+n:"Es una evaluación amable, no un examen. Al final, entréguele un diploma hecho a mano del primer mes.",
+q:[["Estoy ___ Milán.",["en","a"],0],["A mis hijos les ___ el fútbol.",["gusta","gustan"],0],["___ una farmacia cerca.",["Hay","Es"],0],["Nosotros ___ italianos.",["somos","estamos"],0]],
+v:[["aprender","imparare"],["repasar","ripassare"],["el pasado","il passato"],["el diploma","il diploma"],["mejorar","migliorare"],["felicitaciones","congratulazioni"]],
+j:"Corregir a la profe: tú dices frases con errores y ella los encuentra.",tar:"Pensar qué quiere aprender el próximo mes."}
+];
+const B=[["Calentamiento",10],["Revisión de tarea",10],["Diálogo",15],["Gramática",15],["Cierre",10]];
+const FAL=[["burro","mantequilla","asno"],["salir","—","uscire (irse)"],["salire","subir","—"],["guardar","—","conservar"],["guardare","mirar","—"],["caldo","caliente","sopa"],["embarazada","—","incinta"],["imbarazzata","avergonzada","—"],["largo","ancho","lungo"],["subito","enseguida","—"],["camera","habitación","—"],["topo","ratón","tope"],["aceto","vinagre","—"],["aceite","—","olio"]];
+const VB=["trabajar","estudiar","comer","beber","vivir","escribir","leer","cocinar","hablar","caminar","escuchar","abrir"];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const P="esp_",S={get(k,d){try{return JSON.parse(localStorage.getItem(P+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(P+k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+let ci=S.get("ci",0),bi=0,left=B[0][1]*60,run=null;
+const voice=()=>{try{const vs=speechSynthesis.getVoices();return vs.find(v=>/es-(CL|419|MX|US)/.test(v.lang))||vs.find(v=>v.lang.startsWith("es"))}catch(e){return null}};
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="es-419";const v=voice();if(v)u.voice=v;u.rate=.85;speechSynthesis.speak(u)}catch(e){}};
+
+function renderNav(){let h="",w=0;C.forEach((c,i)=>{if(c.w!==w){w=c.w;h+=`<span class="wk">Sem. ${w}</span>`}h+=`<button data-i="${i}" class="${i===ci?"on":""}" aria-label="Clase ${i+1}">${i+1}</button>`});$("cls").innerHTML=h;const on=$("cls").querySelector(".on");if(on)$("cls").scrollLeft=on.offsetLeft-$("cls").clientWidth/2+on.offsetWidth/2}
+function slides(c,i){
+ const prev=i>0?C[i-1].tar:"Primera clase: no hay tarea que revisar. Use este tiempo para conocerse.";
+ const notes=S.get("n"+i,"");
+ return [
+ `<h2>Calentamiento</h2><p class="k">Conversen en español. Anote los errores sin cortarla.</p><div class="two"><ul class="q">${c.warm.map(w=>`<li>${esc(w)}</li>`).join("")}</ul><div><label for="nt">Errores para trabajar después</label><textarea id="nt" placeholder="Ej.: dice «parlo» en vez de «hablo»">${esc(notes)}</textarea></div></div>`,
+ `<h2>Revisión de tarea</h2><p class="k">Corrijan juntas. Los errores anotados se trabajan aquí.</p><p class="big">${esc(prev)}</p><div class="row"><button data-hw="1">Tarea hecha</button><button data-hw="0">No la hizo</button></div><p class="k" id="hwmsg"></p>`,
+ `<h2>Diálogo</h2><p class="k">Escúchenlo, léanlo y actúenlo. Cambie «Amira» por el nombre de su alumna.</p><div class="row"><button id="all" class="pri">Escuchar todo</button><button id="blur">Ocultar texto (solo escuchar)</button><button id="swap">Practicar un rol</button></div><div class="dlg" id="dlg">${c.d.map((l,k)=>`<div class="ln ${l[0]==="B"?"b":""}"><button data-say="${k}" aria-label="Escuchar">▶ ${l[0]}</button><span class="t">${esc(l[1])}</span></div>`).join("")}</div>`,
+ `<h2>${esc(c.g.t)}</h2><p class="k">Active «Practicar» y toque cada celda para revelarla.</p><div class="row"><button id="prac">Practicar</button></div><div class="scroll"><table id="gt"><thead><tr>${c.g.h.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.g.r.map(r=>`<tr>${r.map((x,k)=>k?`<td class="cv">${esc(x)}</td>`:`<td><b>${esc(x)}</b></td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="note">${esc(c.n)}</p>${c.q.map((q,k)=>`<div class="qz"><p>${esc(q[0])}</p><div class="opts">${q[1].map((o,m)=>`<button data-q="${k}" data-o="${m}">${esc(o)}</button>`).join("")}</div></div>`).join("")}`,
+ `<h2>Cierre</h2><p class="k">Vocabulario: toque cada tarjeta para verla en italiano.</p><div class="cards">${c.v.map(v=>`<button class="fc" data-es="${esc(v[0])}" data-it="${esc(v[1])}">${esc(v[0])}</button>`).join("")}</div><p class="note"><b>Juego:</b> ${esc(c.j)}</p>${c.verbs?`<div class="row"><button id="vb" class="pri">Otro verbo</button><span class="big" id="vbo" style="margin:0"></span></div>`:""}<p class="big">Tarea: ${esc(c.tar)}</p><div class="row"><button id="cpt">Copiar tarea para WhatsApp</button><button id="cpl">Copiar link de práctica para la alumna</button><span class="k" id="cpm"></span></div>`
+ ]}
+let mode="profe";
+function renderAlu(){
+ const c=C[ci];$("ttl").textContent=`Clase ${ci+1} · ${c.t}`;$("sub").textContent="Práctica en casa · Pratica a casa";renderNav();$("deck").innerHTML="";S.set("ci",ci);
+ const tx=S.get("a"+ci,"");
+ $("alu").innerHTML=`<section class="ac"><h2>1. Escucha <small>Ascolta</small></h2><p class="k">Escucha el diálogo y repite cada frase en voz alta. Después, oculta el texto y escucha otra vez.</p><div class="row"><button id="all" class="pri">▶ Escuchar todo</button><button id="blur">Ocultar texto</button></div><div class="dlg" id="dlg">${c.d.map((l,k)=>`<div class="ln ${l[0]==="B"?"b":""}"><button data-say="${k}" aria-label="Escuchar">▶ ${l[0]}</button><span class="t">${esc(l[1])}</span></div>`).join("")}</div></section>
+ <section class="ac"><h2>2. Palabras <small>Parole</small></h2><p class="k">Lee la palabra en español. ¿Sabes qué significa? Toca la tarjeta para comprobarlo.</p><div class="cards">${c.v.map(v=>`<button class="fc" data-es="${esc(v[0])}" data-it="${esc(v[1])}">${esc(v[0])}</button>`).join("")}</div></section>
+ <section class="ac"><h2>3. ${esc(c.g.t)} <small>Grammatica</small></h2><div class="scroll"><table><thead><tr>${c.g.h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${c.g.r.map(r=>`<tr>${r.map((x,k)=>k?`<td>${esc(x)}</td>`:`<td><b>${esc(x)}</b></td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="note">${esc(c.n)}</p>${c.q.map((q,k)=>`<div class="qz"><p>${esc(q[0])}</p><div class="opts">${q[1].map((o,m)=>`<button data-q="${k}" data-o="${m}">${esc(o)}</button>`).join("")}</div></div>`).join("")}<p class="score" id="asc" aria-live="polite"></p></section>
+ <section class="ac"><h2>4. Tarea <small>Compiti</small></h2><p class="big">${esc(c.tar)}</p><label for="atx">Escribe aquí tu tarea · Scrivi qui</label><textarea id="atx">${esc(tx)}</textarea><div class="row"><a class="pri" id="asend" target="_blank" rel="noopener">Enviar a la profe por WhatsApp</a></div><p class="k">Se abre WhatsApp con tu texto. Para los audios, grábalos directo en WhatsApp.</p></section>`;
+ wa();
+}
+function wa(){const a=$("asend");if(a)a.href="https://wa.me/?text="+encodeURIComponent(`Tarea de español, clase ${ci+1}:\n${$("atx").value}`)}
+$("alu").addEventListener("input",e=>{if(e.target.id==="atx"){S.set("a"+ci,e.target.value);wa()}});
+function show(){document.body.classList.toggle("alu",mode==="alumna");$("mP").classList.toggle("on",mode==="profe");$("mA").classList.toggle("on",mode==="alumna");stop();if(mode==="alumna"){$("alu").innerHTML="";renderAlu()}else{$("alu").innerHTML="";render()}}
+function route(){const m=/^#(alumna|profe)(?:-(\d+))?$/.exec(location.hash);if(m){mode=m[1];if(m[2])ci=Math.max(0,Math.min(C.length-1,+m[2]-1))}show()}
+const setMode=m=>{mode=m;try{history.replaceState(null,"","#"+m+"-"+(ci+1))}catch(e){}show()};
+function render(){
+ if(mode==="alumna")return renderAlu();
+ const c=C[ci];$("ttl").textContent=`Clase ${ci+1} · ${c.t}`;$("sub").textContent=`Semana ${c.w} · ${c.m}`;
+ renderNav();$("steps").innerHTML=B.map((b,k)=>`<button data-b="${k}">${b[0]}<small>${b[1]} min</small></button>`).join("");
+ $("deck").innerHTML=slides(c,ci).map(s=>`<section class="sl">${s}</section>`).join("");
+ bi=0;go(0,true);S.set("ci",ci);
+}
+function go(k,instant){bi=Math.max(0,Math.min(B.length-1,k));const s=$("deck").children[bi];$("deck").scrollTo({left:s.offsetLeft-$("deck").offsetLeft,behavior:instant?"auto":"smooth"});mark();stop();left=B[bi][1]*60;tick()}
+function mark(){[...$("steps").children].forEach((b,k)=>b.classList.toggle("on",k===bi));$("prev").disabled=bi===0;$("next").textContent=bi===B.length-1?"Siguiente clase →":"Siguiente →"}
+function tick(){const m=Math.floor(left/60),s=left%60;$("clock").textContent=`${m}:${String(s).padStart(2,"0")}`;$("clock").classList.toggle("low",left<=60)}
+function stop(){clearInterval(run);run=null;$("tg").textContent="Iniciar"}
+$("tg").onclick=()=>{if(run)return stop();$("tg").textContent="Pausa";run=setInterval(()=>{if(left>0){left--;tick()}else stop()},1000)};
+$("rs").onclick=()=>{stop();left=B[bi][1]*60;tick()};
+$("prev").onclick=()=>go(bi-1);
+$("next").onclick=()=>{if(bi<B.length-1)go(bi+1);else if(ci<C.length-1){ci++;render();scrollTo(0,0)}};
+$("cls").onclick=e=>{const b=e.target.closest("[data-i]");if(b){ci=+b.dataset.i;try{history.replaceState(null,"","#"+mode+"-"+(ci+1))}catch(x){}render()}};
+$("mP").onclick=()=>setMode("profe");$("mA").onclick=()=>setMode("alumna");addEventListener("hashchange",route);
+$("steps").onclick=e=>{const b=e.target.closest("[data-b]");if(b)go(+b.dataset.b)};
+let st;$("deck").addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{const k=Math.round($("deck").scrollLeft/($("deck").clientWidth+16));if(k!==bi){bi=k;mark();stop();left=B[bi][1]*60;tick()}},120)});
+document.addEventListener("keydown",e=>{if(e.target.matches("textarea")||mode==="alumna"||document.body.classList.contains("mod"))return;if(e.key==="ArrowRight")go(bi+1);if(e.key==="ArrowLeft")go(bi-1)});
+$("deck").addEventListener("input",e=>{if(e.target.id==="nt")S.set("n"+ci,e.target.value)});
+const onTap=e=>{
+ const t=e.target.closest("button,td.cv");if(!t)return;const c=C[ci];
+ if(t.dataset.say)say(c.d[+t.dataset.say][1]);
+ else if(t.id==="all")say(c.d.map(l=>l[1]).join(" "));
+ else if(t.id==="blur")$("dlg").parentElement.classList.toggle("hide");
+ else if(t.id==="swap"){const r=t.dataset.r==="A"?"B":"A";t.dataset.r=r;t.textContent=`Ella practica el rol ${r}`;$("dlg").querySelectorAll(".ln").forEach((l,k)=>l.querySelector(".t").style.filter=c.d[k][0]===r?"blur(7px)":"")}
+ else if(t.id==="prac"){$("gt").classList.toggle("prac");$("gt").querySelectorAll(".shown").forEach(x=>x.classList.remove("shown"))}
+ else if(t.matches("td.cv"))t.classList.add("shown");
+ else if(t.dataset.q!==undefined){const box=t.parentElement;if(box.dataset.done)return;const q=c.q[+t.dataset.q],ok=+t.dataset.o===q[2];t.classList.add(ok?"ok":"no");if(ok){box.dataset.done=1;box.querySelectorAll("button").forEach(b=>b.disabled=b!==t);say(q[0].replace(/_+/,q[1][q[2]]));const sc=$("asc");if(sc){const n=document.querySelectorAll("#alu .opts[data-done]").length,first=document.querySelectorAll("#alu .opts[data-done]:not([data-miss])").length;sc.textContent=n===c.q.length?`¡Listo! ${first} de ${c.q.length} al primer intento.`:""}}else box.dataset.miss=1}
+ else if(t.dataset.es){const it=t.classList.toggle("it");t.innerHTML=it?`${esc(t.dataset.it)}<small>italiano</small>`:esc(t.dataset.es);if(!it)say(t.dataset.es)}
+ else if(t.dataset.hw){const g=S.get("seg",{});g[ci]={...(g[ci]||{}),hw:t.dataset.hw==="1"?"sí":"no"};S.set("seg",g);$("hwmsg").textContent="Anotado en el seguimiento."}
+ else if(t.id==="vb"){const v=VB[Math.floor(Math.random()*VB.length)];$("vbo").textContent=v;say(v)}
+ else if(t.id==="cpt"){const m=`Tarea de español (clase ${ci+1}): ${c.tar}`;copy(m,"Tarea copiada.")}
+ else if(t.id==="cpl"){const m=`Práctica de español, clase ${ci+1}: ${location.href.split("#")[0]}#alumna-${ci+1}`;copy(m,"Link copiado. Pégalo en WhatsApp.")}
+};
+const copy=(m,ok)=>{const o=$("cpm");try{navigator.clipboard.writeText(m).then(()=>o.textContent=ok,()=>o.textContent=m)}catch(e){o.textContent=m}};
+$("deck").addEventListener("click",onTap);$("alu").addEventListener("click",onTap);
+// overlays
+const shut=()=>{document.querySelectorAll(".ov.on").forEach(o=>o.classList.remove("on"));document.body.classList.remove("mod")};
+$("xx").onclick=shut;
+document.addEventListener("keydown",e=>{if(e.key==="Escape")shut()});
+const open=id=>{document.body.classList.add("mod");$(id).classList.add("on");if(id==="oPiz")fit();if(id==="oSeg")seg()};
+document.querySelectorAll(".ov").forEach(o=>o.addEventListener("click",e=>{if(e.target===o||e.target.closest("[data-x]"))shut()}));
+$("bPiz").onclick=()=>open("oPiz");$("bFal").onclick=()=>open("oFal");$("bSeg").onclick=()=>open("oSeg");
+$("fal").innerHTML=FAL.map(f=>`<button class="fc" data-w="${esc(f[0])}" data-a="${esc(`Italiano: ${f[1]} · Español: ${f[2]}`)}">${esc(f[0])}</button>`).join("");
+$("fal").onclick=e=>{const b=e.target.closest(".fc");if(!b)return;const on=b.classList.toggle("it");b.innerHTML=on?`<small>${esc(b.dataset.w)}</small>${esc(b.dataset.a)}`:esc(b.dataset.w)};
+const cv=$("cv"),cx=cv.getContext("2d");let col="#10232b",dr=false;
+function fit(){const r=cv.getBoundingClientRect(),img=cv.width?cx.getImageData(0,0,cv.width,cv.height):null;cv.width=r.width*devicePixelRatio;cv.height=r.height*devicePixelRatio;if(img)cx.putImageData(img,0,0)}
+const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*devicePixelRatio,(e.clientY-r.top)*devicePixelRatio]};
+cv.addEventListener("pointerdown",e=>{dr=true;cv.setPointerCapture(e.pointerId);cx.beginPath();cx.moveTo(...pt(e))});
+cv.addEventListener("pointermove",e=>{if(!dr)return;cx.lineTo(...pt(e));cx.strokeStyle=col;cx.lineWidth=4*devicePixelRatio;cx.lineCap="round";cx.lineJoin="round";cx.stroke()});
+cv.addEventListener("pointerup",()=>dr=false);
+document.querySelectorAll(".sw").forEach(b=>b.onclick=()=>col=b.dataset.c);
+$("clr").onclick=()=>cx.clearRect(0,0,cv.width,cv.height);
+function seg(){const g=S.get("seg",{});$("seg").innerHTML=`<thead><tr><th>Clase</th><th>Tema</th><th>Tarea</th><th>Errores anotados</th></tr></thead><tbody>${C.map((c,i)=>`<tr><td>${i+1}</td><td>${esc(c.t)}</td><td>${esc(g[i]?.hw||"")}</td><td>${esc(S.get("n"+i,""))}</td></tr>`).join("")}</tbody>`}
+$("bk").onclick=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P))o[k]=localStorage.getItem(k)}}catch(e){}const t=JSON.stringify(o);$("rtx").value=t;try{navigator.clipboard.writeText(t).then(()=>$("rmsg").textContent="Respaldo copiado.",()=>$("rmsg").textContent="Copia el texto del cuadro.")}catch(e){$("rmsg").textContent="Copia el texto del cuadro."}};
+$("rst").onclick=()=>{try{const o=JSON.parse($("rtx").value);let n=0;for(const k in o)if(k.startsWith(P)){localStorage.setItem(k,o[k]);n++}$("rmsg").textContent=`Restaurado (${n} datos).`;seg()}catch(e){$("rmsg").textContent="Ese texto no es un respaldo válido."}};
+$("cp").onclick=()=>{const g=S.get("seg",{});const t=C.map((c,i)=>`Clase ${i+1} (${c.t}): tarea ${g[i]?.hw||"—"}. ${S.get("n"+i,"")}`).join("\n");navigator.clipboard.writeText(t).catch(()=>{})};
+try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+route();
+}
+</script>
+</body>
+</html>
