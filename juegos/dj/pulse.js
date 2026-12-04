@@ -271,7 +271,7 @@ function onEv(k){
 function onLoad(d){
  d.pa=null;const meta=d.meta||{};
  setTimeout(()=>{
-  try{d.pa=analyzeBuf(d.buf,d.peaks,d.bpm,d.firstBeat,meta);}catch(e){d.pa=null;}
+  try{d.pa=d.preAn||analyzeBuf(d.buf,d.peaks,d.bpm,d.firstBeat,meta);d.preAn=null;}catch(e){d.pa=null;}
   if(d.pa){
    if(DEMOS.find(x=>x.id===meta.id)){DEMO_AN[meta.id]={energy:d.pa.energy,diff:d.pa.diff};LS.set('dj_demo_an',DEMO_AN);}
    if(meta.file)addUserFile(meta.file,{bpm:d.bpm,fb:d.firstBeat,an:d.pa});
@@ -477,7 +477,7 @@ async function useDir(h){
 function attachDirPicker(el){if(FSOK){el.addEventListener('click',e=>{e.preventDefault();pickDirFS();});}else el.appendChild(dirInput());}
 function estEnergy(b){return clamp(Math.round(1+(0.5*clamp((b-95)/40,0,1)+0.25)*9),1,10);}
 function demoItem(d){const an=DEMO_AN[d.id]||{};return{id:d.id,demo:true,title:d.title,artist:d.artist,genre:d.genre,bpm:d.bpm,cam:parseCam(d.key),energy:an.energy||estEnergy(d.bpm),diff:an.diff||(d.bpm<115||d.bpm>132?3:2),license:'Demo DECKS · sintetizado en tu navegador',hasAudio:true,col:d.col,dur:Math.round(64*4*60/d.bpm)};}
-function LIB(){return DEMOS.map(demoItem).concat(USER);}
+function LIB(){return (SET.hideDemos?[]:DEMOS.map(demoItem)).concat(USER);}
 function slugT(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\.[a-z0-9]{2,4}$/,'').replace(/[^a-z0-9]+/g,' ').trim();}
 function saveRec(rec){return idbPut(rec.fs?{...rec,blob:undefined}:rec.mem?{...rec,blob:undefined,hasAudio:false}:rec);}
 async function addUserFile(file,info,opt){
@@ -494,12 +494,16 @@ function anWorker(){
  if(AW!==null)return AW;
  try{const src=['const clamp='+clamp.toString()+';','const avg='+avg.toString()+';','const NOTE='+JSON.stringify(NOTE)+',KMAJ='+JSON.stringify(KMAJ)+',KMIN='+JSON.stringify(KMIN)+',SUB='+JSON.stringify(SUB)+';',
   camFromPc.toString(),parseCam.toString(),corr.toString(),detectKey.toString(),guessGenre.toString(),roleOf.toString(),analyzeBuf.toString(),computePeaks.toString(),detectBPM.toString(),
-  "onmessage=e=>{const d=e.data;try{const ch=d.ch,buf={sampleRate:d.sr,length:ch[0].length,numberOfChannels:ch.length,getChannelData:i=>ch[i]||ch[0]};const pk=computePeaks(buf),b=detectBPM(pk,d.sr),an=analyzeBuf(buf,pk,b.bpm,b.firstBeat,d.meta);postMessage({id:d.id,b,an});}catch(err){postMessage({id:d.id,err:String(err)});}};"].join('\n');
+  "onmessage=e=>{const d=e.data;try{const ch=d.ch,buf={sampleRate:d.sr,length:ch[0].length,numberOfChannels:ch.length,getChannelData:i=>ch[i]||ch[0]};const pk=computePeaks(buf),b=d.meta&&d.meta.bpm?{bpm:d.meta.bpm,firstBeat:d.meta.fb||0}:detectBPM(pk,d.sr),an=analyzeBuf(buf,pk,b.bpm,b.firstBeat,d.meta);if(d.wantPk)postMessage({id:d.id,b,an,pk},[pk.full.buffer,pk.low.buffer]);else postMessage({id:d.id,b,an});}catch(err){postMessage({id:d.id,err:String(err)});}};"].join('\n');
   AW=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
   AW.onmessage=e=>{const cb=AWcb[e.data.id];if(cb){delete AWcb[e.data.id];cb(e.data);}};
   AW.onerror=()=>{for(const k in AWcb){AWcb[k]({err:'worker'});delete AWcb[k];}AW=false;};
  }catch(e){AW=false;}
  return AW;}
+function anJob(buf,meta){const w=anWorker();if(!w)return Promise.resolve(null);meta=meta||{};
+ let ch;try{ch=[buf.getChannelData(0).slice()];if(buf.numberOfChannels>1)ch.push(buf.getChannelData(1).slice());}catch(e){return Promise.resolve(null);}
+ const id=++AWn;return new Promise(r=>{const to=setTimeout(()=>{delete AWcb[id];r(null);},25000);AWcb[id]=d=>{clearTimeout(to);r(d&&!d.err?d:null);};
+  try{w.postMessage({id,sr:buf.sampleRate,ch,meta:{key:meta.key||'',genre:meta.genre||null,bpm:meta.bpm||0,fb:meta.firstBeat||0},wantPk:true},ch.map(c=>c.buffer));}catch(e){clearTimeout(to);delete AWcb[id];r(null);}});}
 function decodeLite(ab){const c=decodeLite.oc||(decodeLite.oc=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,22050,22050));return new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});}
 async function analyzeItem(rec){
  const blob=await getBlob(rec);if(!blob)return false;
@@ -1030,7 +1034,7 @@ function renderLoaderLib(){
  const total=list.length;list=list.slice(0,120);
  el.innerHTML=`<input class="in" id="ldQ" placeholder="🔎 Buscar tema o artista" value="${esc(HUB.ldq||'')}" style="margin-bottom:8px">${crateSel('ldCr',cr)}<div class="chips">${cats.map(c=>`<button data-lc="${c}" class="${c===f?'on':''}">${c}</button>`).join('')}</div>`+
   (total>120?`<p class="mut" style="font-size:12px">Mostrando 120 de ${total}. Busca o elige una carpeta.</p>`:'')+
-  (list.length?list.map(i=>`<button class="trk" data-li="${esc(i.id)}" style="--sw:${esc(i.col||'#888')}"><span class="sw"></span><span><b>${esc(i.title)}</b><small>${esc(i.artist&&!i.demo?i.artist+' · ':'')}${i.bpm?Math.round(i.bpm)+' BPM':'sin analizar'} · ${esc(i.cam||'?')} · E${i.energy||'?'}${i.hasAudio?'':' · sin audio'}</small></span></button>`).join(''):'<p class="mut">No hay temas con ese filtro.</p>');
+  (list.length?list.map(i=>`<button class="trk" data-li="${esc(i.id)}" style="--sw:${esc(i.col||'#888')}"><span class="sw"></span><span><b>${esc(i.title)}</b><small>${esc(i.artist&&!i.demo?i.artist+' · ':'')}${i.bpm?Math.round(i.bpm)+' BPM':'sin analizar'} · ${esc(i.cam||'?')} · E${i.energy||'?'}${i.hasAudio?'':' · sin audio'}</small></span></button>`).join(''):'<p class="mut">'+(!L.length?'Tu biblioteca está vacía. Abre un archivo de audio o carga una carpeta completa con los botones de abajo.'+(SET.hideDemos?' (Los temas demo están ocultos: puedes mostrarlos en ⚙ Ajustes).':''):'No hay temas con ese filtro.')+'</p>');
  $$('[data-lc]',el).forEach(b=>b.onclick=()=>{HUB.ldf=b.dataset.lc;renderLoaderLib();});
  if($('#ldCr'))$('#ldCr').onchange=e=>{HUB.ldc=e.target.value;renderLoaderLib();};
  {const qi=$('#ldQ');qi.oninput=()=>{HUB.ldq=qi.value;const pos=qi.selectionStart;renderLoaderLib();const n=$('#ldQ');n.focus();try{n.setSelectionRange(pos,pos);}catch(e2){}};}
@@ -1038,7 +1042,7 @@ function renderLoaderLib(){
 }
 
 /* ---------- VISTA REKORDBOX: NAVEGADOR DE MÚSICA ---------- */
-const RB={on:false,node:'all',sel:0,rows:[],sort:{k:null,dir:1},focus:'list',open:LS.get('dj_rb_open',{}),mx:LS.get('dj_rb_mx','compact'),q:''};
+const RB={on:false,node:'all',sel:0,rows:[],sort:{k:null,dir:1},focus:'list',open:LS.get('dj_rb_open',{}),mx:LS.get('dj_rb_mx2','full'),q:''};
 const RB_ROWH=28;
 const CAMCOL={1:'#56e2b5',2:'#6de38a',3:'#a6e05c',4:'#e3d84f',5:'#f5b14c',6:'#f58a4f',7:'#f2646a',8:'#ec5fa0',9:'#c865d8',10:'#9a6ee8',11:'#6f8cf0',12:'#4fc0ec'};
 const fmtDur=s=>s?Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0'):'';
@@ -1063,6 +1067,7 @@ function rbNodeFilter(node){
  if(node==='compat'){const ref=[A,B].find(d=>d.playing&&d.pa)||[A,B].find(d=>d.pa);if(!ref)return()=>false;return i=>i.cam&&camScore(ref.pa.cam,i.cam).s>=85&&i.bpm&&Math.abs(i.bpm-ref.effBpm())/ref.effBpm()<0.06;}
  return()=>true;}
 function rbCompute(){
+ if(SET.hideDemos&&RB.node==='demos')RB.node='all';
  let L=LIB().filter(rbNodeFilter(RB.node));const q=RB.q.toLowerCase();
  if(q)L=L.filter(i=>((i.title||'')+' '+(i.artist||'')+' '+(i.genre||'')+' '+(i.crate||'')).toLowerCase().includes(q));
  const k=RB.sort.k,dir=RB.sort.dir;
@@ -1073,7 +1078,7 @@ function rbCompute(){
 function rbTreeHTML(){
  const L=LIB(),cnt=f=>L.filter(f).length,root=rbFolders(),gens=GENRES.filter(g=>L.some(i=>i.genre===g));
  const item=(node,label,n,depth=0,hasKids=false)=>`<div class="rbN ${RB.node===node?'on':''}${RB.focus==='tree'&&RB.node===node?' foc':''}" data-n="${esc(node)}" style="padding-left:${8+depth*14}px">${hasKids?`<span class="tw" data-t="${esc(node)}">${RB.open[node]?'▾':'▸'}</span>`:'<span class="tw"></span>'}${label}<small>${n}</small></div>`;
- let h=item('all','🎵 Colección',L.length)+item('demos','🎛 Demos DECKS',cnt(i=>i.demo))+(USER.length?item('mine','💾 Mis temas',USER.length):'');
+ let h=item('all','🎵 Colección',L.length)+(SET.hideDemos?'':item('demos','🎛 Demos DECKS',cnt(i=>i.demo)))+(USER.length?item('mine','💾 Mis temas',USER.length):'');
  const walk=(nd,depth)=>{for(const name of Object.keys(nd.c).sort((a,b)=>a.localeCompare(b,'es'))){const ch=nd.c[name],node='c:'+ch.k,kids=Object.keys(ch.c).length>0;h+=item(node,'📂 '+esc(name),ch.n,depth,kids);if(kids&&RB.open[node])walk(ch,depth+1);}};
  if(Object.keys(root.c).length){h+='<div class="rbS">CARPETAS</div>';walk(root,0);}
  h+='<div class="rbS">INTELIGENTE</div>'+item('compat','✨ Compatibles con lo que suena',cnt(rbNodeFilter('compat')))+item('hist','🕘 Historial de esta sesión',cnt(rbNodeFilter('hist')));
@@ -1088,7 +1093,7 @@ function rbRender(){
   <div class="rbList" id="rbList"><div class="rbSp" id="rbSp"></div></div></div>`;
  attachDirPicker($('#rbDirL'));
  $('#rbAutoM').onclick=()=>{AUTO.mode=AUTO.mode==='list'?'compat':'list';LS.set('dj_auto_mode',AUTO.mode);autoUI();};autoUI();
- $('#rbMx').onclick=()=>{RB.mx=RB.mx==='compact'?'full':RB.mx==='full'?'hidden':'compact';LS.set('dj_rb_mx',RB.mx);rbApply();};
+ $('#rbMx').onclick=()=>{RB.mx=RB.mx==='full'?'compact':RB.mx==='compact'?'hidden':'full';LS.set('dj_rb_mx2',RB.mx);rbApply();};
  {const qi=$('#rbQ');qi.oninput=()=>{RB.q=qi.value;RB.sel=0;rbCompute();$('#rbCount').textContent=RB.rows.length+' temas';$('#rbList').scrollTop=0;rbDrawRows();};}
  $$('.rbHead [data-s]').forEach(h=>h.onclick=()=>{const k=h.dataset.s;if(RB.sort.k===k)RB.sort.dir=-RB.sort.dir;else{RB.sort.k=k;RB.sort.dir=1;}rbRender();});
  $$('#rbTree .rbN').forEach(n=>n.onclick=e=>{if(e.target.classList.contains('tw')&&e.target.dataset.t){const t=e.target.dataset.t;RB.open[t]=!RB.open[t];LS.set('dj_rb_open',RB.open);rbRender();return;}RB.node=n.dataset.n;RB.sel=0;RB.focus='list';rbRender();});
@@ -1136,7 +1141,7 @@ async function midiInit(manual){
  MIDI.acc.onstatechange=midiBind;midiBind();
 }
 function midiBind(){
- if(!MIDI.acc)return;const all=[...MIDI.acc.inputs.values()],outs=[...MIDI.acc.outputs.values()];
+ if(!MIDI.acc)return;const real=p=>!/midi through/i.test(p.name||'');const all=[...MIDI.acc.inputs.values()].filter(real),outs=[...MIDI.acc.outputs.values()].filter(real);
  const pick=l=>{const f=l.filter(p=>/flx4|ddj/i.test(p.name||''));return f.length?f:l;};
  MIDI.ins.forEach(i=>{i.onmidimessage=null;});MIDI.ins=pick(all);MIDI.outs=pick(outs);
  MIDI.ins.forEach(i=>{i.onmidimessage=onMidi;});
@@ -1153,6 +1158,8 @@ let mdT=0;function midiTick(){if(!MIDI.outs.length)return;const t=T();if(t-mdT<0
   midiLed('l'+ch,0x90+ch,0x4D,!!d.loop);for(let i=0;i<8;i++)midiLed('h'+ch+i,0x97+ch*2,i,d.hot&&d.hot[i]!=null);});}
 const v7=v=>v/127,c7=v=>clamp((v-64)/63,-1,1);
 function hiRes(key,msb,lsb){return lsb==null?msb/127:((msb<<7)|lsb)/16383;}
+function midiTap(){const t=$('#tap');if(t)t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));}
+function midiTapAuto(){if(typeof TAPBPM!=='undefined')TAPBPM=0;const v=$('#tapv');if(v)v.textContent='AUTO';toast('BPM AUTO: los efectos siguen el BPM del tema.',1600);}
 function setShift(d,v){SHIFT[d.id]=v;const sh=$('.shift',d.el);if(sh)sh.classList.toggle('on',v);d.el.classList.toggle('shifted',v);}
 function jogTicks(d,t,mode){
  if(!d.loaded)return;const sr=d.sr;
@@ -1200,6 +1207,9 @@ function onMidi(e){
   if(ch===4||ch===5){
    if(d1===0x10||d1===0x11){FX.asg[ch===4?'A':'B']=press;applyFx();return;}
    if(!press)return;
+   const fsh=SHIFT.A||SHIFT.B;
+   if(fsh&&(d1===0x4A||d1===0x66)){midiTapAuto();return;}
+   if(fsh&&![0x63,0x64,0x47,0x43,0x10,0x11].includes(d1)){midiTap();return;}
    if(d1===0x63){FX.sel=(FX.sel+1)%3;applyFx();}else if(d1===0x64){FX.sel=(FX.sel+2)%3;applyFx();}
    else if(d1===0x4A){FX.div=Math.max(0,FX.div-1);applyFx();}else if(d1===0x4B){FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();}
    else if(d1===0x47){FX.on=!FX.on;applyFx();if(FX.on)ev('fxOn');}else if(d1===0x43){FX.on=false;applyFx();}
@@ -1237,11 +1247,12 @@ function midiModal(){
  m.innerHTML=`<div class="mbox"><h2>🎛 Controladora DDJ-FLX4<button class="x" data-close>✕</button></h2>
  <p id="mdSt" style="font-weight:700">${esc(MIDI.status)}</p>
  <p style="font-size:13.5px;line-height:1.5">Conecta la FLX4 por USB y toca <b>Conectar</b>. El navegador te pedirá permiso para usar dispositivos MIDI. Funciona en Chrome o Edge en el computador: en el instalador de Windows, en el sitio o en el archivo HTML. Dentro de claude.ai no está disponible.</p>
- <p style="font-size:13px;line-height:1.5" class="mut">Responden: PLAY, CUE, SHIFT, BEAT SYNC, jog (scratch con la parte de arriba, pitch bend con el borde y búsqueda con SHIFT), TEMPO, la sección de loop, los 8 pads (HOT CUE, PAD FX, BEAT JUMP, BEAT LOOP y SAMPLER), TRIM, EQ, CFX, faders de canal, crossfader, CUE de audífonos, BEAT FX y el navegador (perilla BROWSE y LOAD 1/LOAD 2). Las luces de PLAY, CUE, loop y hot cues se encienden según DECKS.</p>
+ <p style="font-size:13px;line-height:1.5" class="mut">Responden: PLAY, CUE, SHIFT, BEAT SYNC, jog (scratch con la parte de arriba, pitch bend con el borde y búsqueda con SHIFT), TEMPO, la sección de loop, los 8 pads (HOT CUE, PAD FX, BEAT JUMP, BEAT LOOP y SAMPLER), TRIM, EQ, CFX, faders de canal, crossfader, CUE de audífonos, BEAT FX (con SHIFT + BEAT ▷ = TAP y SHIFT + BEAT ◁ = AUTO) y el navegador (perilla BROWSE y LOAD 1/LOAD 2). Las luces de PLAY, CUE, loop y hot cues se encienden según DECKS.</p>
  <div class="brow"><button class="btn acc" id="mdGo">Conectar</button><label class="btn"><input type="checkbox" id="mdInv" ${MIDI.inv?'checked':''}> Invertir TEMPO</label></div>
  <h3>Últimas señales</h3><pre class="aiout" id="mdLog" style="font-size:12px;min-height:40px">${esc(MIDI.log.map(x=>x.join(' ')).join('\n'))||'Mueve un control de la FLX4…'}</pre>
- <p class="mut" style="font-size:12px">El audio sale por la tarjeta de sonido de Windows. Para escuchar por la FLX4, elígela como salida de sonido en Configuración de Windows → Sistema → Sonido. Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p></div>`;
- m.classList.add('open');$('#mdGo').onclick=()=>midiInit(true);$('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
+ <p class="mut" style="font-size:12px">Este panel es solo de los <b>controles</b> (MIDI). El <b>sonido</b> (monitores y audífonos) se elige en <b>🔊 Salida de audio</b>: ahí puedes escoger la FLX4, repartir monitores 1-2 y audífonos 3-4 y hacer pruebas. Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p>
+ <div class="brow"><button class="btn acc" id="mdRoute">🔊 Abrir salida de audio</button></div></div>`;
+ m.classList.add('open');$('#mdRoute').onclick=()=>{m.classList.remove('open');if(window.ROUTE)ROUTE.open();};$('#mdGo').onclick=()=>midiInit(true);$('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
 }
 
 /* ---------- AUTO MIX ---------- */
@@ -1308,6 +1319,78 @@ function autoTick(){
   AUTO.mixing=true;AUTO.lastSync=T();if(!c.playing||!AUTO.blend)AUTO.L=0.001;}
  autoUI();}
 
+/* ---------- AYUDA VISUAL DE LECCIONES ---------- */
+const HELP={
+ tap:{t:'TAP (medir el BPM a mano)',sel:()=>['#tap'],how:['Dale PLAY al deck A y escucha el bombo: el golpe grave “pum” que se repite.','Toca el botón TAP justo cuando suena cada bombo: pum-TAP, pum-TAP…','Hazlo al menos 8 veces seguidas, sin parar. Debajo del botón aparece el BPM que vas marcando.','Si te equivocas, espera 2 segundos sin tocar y vuelve a empezar: se reinicia solo.','Truco: también puedes usar una tecla del teclado (la ` por defecto; puedes cambiarla en ⌨ Teclado).'],flx:'Mantén SHIFT y toca BEAT ▷ (el que dice TAP abajo, en la sección BEAT FX) siguiendo cada bombo. SHIFT + BEAT ◁ (AUTO) vuelve al BPM automático. También sirve la tecla T.'},
+ load:{t:'Cargar un tema',sel:d=>[`#deck${d} .load`,'#lcPrep'],how:['Lo más fácil: toca “Preparar decks” en esta tarjeta y DECKS carga los temas de la lección.','O toca ⏏ LOAD del deck y elige el tema de la lista.','En la vista rekordbox también puedes hacer doble clic en un tema del navegador de abajo.'],flx:'Gira la perilla BROWSE para elegir el tema y presiona LOAD 1 (deck A) o LOAD 2 (deck B).'},
+ xf:{t:'Crossfader',sel:()=>['#xfader'],how:['Es la barra horizontal abajo del mezclador.','Izquierda = solo suena A · centro = suenan los dos · derecha = solo suena B.','Arrástrala con el dedo o el mouse.'],flx:'Es el fader horizontal en la parte de abajo, al centro de la FLX4.'},
+ curve:{t:'Curva del crossfader',sel:()=>['#curve'],how:['Toca el botón SUAVE del mezclador para cambiarlo a CORTE.','En CORTE el crossfader abre el sonido de golpe: sirve para scratch.'],flx:'La curva se cambia en la pantalla de DECKS.'},
+ play:{t:'PLAY / PAUSA',sel:d=>[`#deck${d} .play`],how:['Toca ▶ ❚❚ del deck para que suene o se detenga.'],flx:'Botón PLAY/PAUSE (▶❚❚), abajo a la derecha de cada deck.'},
+ cue:{t:'CUE',sel:d=>[`#deck${d} .cue`],how:['Con el tema en pausa, CUE marca el punto donde estás.','Con el tema sonando, CUE vuelve a ese punto y se detiene.','Mantén CUE apretado para escuchar desde ese punto; al soltarlo, vuelve.'],flx:'Botón CUE, justo arriba de PLAY.'},
+ platter:{t:'El disco (jog)',sel:d=>[`#deck${d} canvas.plat`],how:['Pon el dedo o el mouse sobre el disco y mantenlo presionado.','Muévelo en círculo hacia adelante o atrás.','En modo VINYL eso “agarra” el disco; en modo JOG solo lo acelera o frena un poco.'],flx:'Toca la parte de arriba del jog para agarrarlo (scratch) o gira el borde para frenar o empujar.'},
+ mode:{t:'Modo VINYL / JOG',sel:d=>[`#deck${d} .mode`],how:['Toca el botón VINYL del deck para cambiarlo a JOG (y al revés).','VINYL: tocar el disco lo detiene, como un vinilo. JOG: el disco solo corrige la velocidad.'],flx:'En la FLX4: la parte de arriba del jog es VINYL y el borde es JOG, sin cambiar nada.'},
+ low:{t:'Perilla LOW (graves)',sel:d=>d==='AB'?['.ch[data-id=A] [data-k=low]','.ch[data-id=B] [data-k=low]']:[`.ch[data-id=${d}] [data-k=low]`],how:['Busca en el mezclador la perilla LOW del canal (la de la raya roja).','Arrástrala hacia abajo para girarla a la izquierda: los graves desaparecen (“kill”).','Arrástrala hacia arriba para volver, o haz doble toque para dejarla al centro.'],flx:'Perilla LOW del canal: la cuarta de arriba hacia abajo (TRIM, HI, MID, LOW).'},
+ cfx:{t:'CFX (filtro)',sel:d=>[`.ch[data-id=${d}] [data-k=filter]`],how:['Es la última perilla del canal (raya verde).','A la izquierda: suena “bajo el agua” (pasa-bajos). A la derecha: suena “por radio” (pasa-altos).','Doble toque la deja al centro.'],flx:'Perilla CFX de cada canal, bajo las perillas de EQ.'},
+ trim:{t:'TRIM (volumen de entrada)',sel:d=>[`.ch[data-id=${d}] [data-k=gain]`],how:['Es la primera perilla del canal.','Súbela o bájala mirando el vúmetro del canal: que llegue al amarillo sin quedarse en rojo.'],flx:'Perilla TRIM, arriba de cada canal.'},
+ counter:{t:'Contador de compases',sel:d=>[`#deck${d} .cnt`],how:['Bajo el título del deck aparece COMPÁS.BEAT: 3.2 = compás 3, beat 2.','Cada compás tiene 4 beats (4 bombos).'],flx:'Se mira en la pantalla de DECKS.'},
+ pitch:{t:'Pitch / TEMPO',sel:d=>[`#deck${d} .fader.pitch`],how:['Es el fader vertical al costado del disco.','Hacia arriba = más lento (−). Hacia abajo = más rápido (+).','Muévelo de a poco y escucha 4 beats antes de volver a moverlo.'],flx:'Fader TEMPO al costado de cada deck de la FLX4.'},
+ nudge:{t:'Empujar o frenar (◀ ▶)',sel:d=>[`#deck${d} .nud`],how:['Mantén ▶ para adelantar un poco el tema, o ◀ para atrasarlo, mientras escuchas los bombos.','Suelta cuando los bombos de A y B suenen como uno solo.'],flx:'Gira el borde del jog: hacia adelante empuja, hacia atrás frena.'},
+ sync:{t:'BEAT SYNC',sel:d=>[`#deck${d} .sync`],how:['Toca BEAT SYNC en el deck que quieres igualar al otro.','Iguala el tempo y la fase una vez; si mueves el pitch del otro deck, no lo sigue.'],flx:'Botón BEAT SYNC, arriba del fader TEMPO.'},
+ pads:{t:'Pads y hot cues',sel:d=>[`#deck${d} .pads`],how:['Asegúrate de estar en modo HOT CUE (botón sobre los pads).','Toca un pad vacío para guardar un punto; tócalo de nuevo para saltar ahí.','Mantén el pad 1 segundo (o SHIFT + pad) para borrarlo.'],flx:'Los 8 pads de cada deck en modo HOT CUE.'},
+ l4:{t:'Loop de 4 beats',sel:d=>[`#deck${d} .l4`],how:['Toca 4 BEAT/EXIT, arriba del disco, para repetir 4 beats.','Tócalo otra vez para salir del loop.'],flx:'Botón 4 BEAT/EXIT de la sección LOOP de la FLX4.'},
+ fader:{t:'Fader de canal',sel:d=>[`.ch[data-id=${d}] .chfader`],how:['Es el fader vertical de cada canal en el mezclador.','Bájalo hasta abajo para que ese deck deje de sonar.'],flx:'Fader de canal (CH 1 / CH 2) de la FLX4.'},
+ settings:{t:'Ajustes',sel:()=>['#btnSet'],how:['Toca ⚙ arriba a la derecha y activa la opción.','O usa “Preparar decks”, que lo deja listo.'],flx:'Se cambia en la pantalla de DECKS.'},
+ phase:{t:'Fase y frases',sel:()=>['#phaseC','#coachTxt'],how:['Mira la barra de fase arriba a la izquierda: verde = bombos juntos; rojo = separados.','El coach, al lado, te dice si el deck que entra va rápido, lento, adelantado o atrasado.'],flx:'Se mira en la pantalla de DECKS.'}
+};
+const HRULES=[[/TAP/,'tap'],[/curva|SUAVE/,'curve'],[/crossfader/i,'xf'],[/Preparar decks|Carga|CARGAR/,'load'],[/LOW/,'low'],[/CFX|filtro/i,'cfx'],[/TRIM/,'trim'],[/contador de compases/,'counter'],[/pitch/i,'pitch'],[/◀/,'nudge'],[/modo JOG|modo VINYL/,'mode'],[/disco|jog/i,'platter'],[/SYNC/,'sync'],[/4 BEAT|loop/i,'l4'],[/pad|HOT CUE/i,'pads'],[/fader de A|fader/,'fader'],[/Ocultar BPM|Ajustes/,'settings'],[/\bCUE\b/,'cue'],[/PLAY|play|Reproduce|Lanza|Pausa/,'play'],[/fase|compás|frase|graves/i,'phase']];
+function helpKeys(txt){const ks=[];for(const [re,k] of HRULES)if(re.test(txt)&&!ks.includes(k))ks.push(k);return ks.slice(0,2);}
+function helpDeck(txt){const a=/\bA\b/.test(txt),b=/\bB\b/.test(txt);return a&&b?'AB':b?'B':'A';}
+let HL={els:[],until:0},HELPSTEP={key:'',t0:0,nag:false};
+function hlShow(sels){
+ hlHide();const box=$('#hlLayer');const els=sels.map(s=>{try{return document.querySelector(s);}catch(e){return null;}}).filter(e=>e&&e.offsetParent!==null);
+ if(!els.length){toast('No veo ese control en pantalla: prueba con el mixer completo o cierra los paneles.',2500);return;}
+ els[0].scrollIntoView({behavior:'smooth',block:'center'});
+ HL={els,until:T()+9};box.innerHTML=els.map(()=>'<div class="hlRing"></div>').join('');box.hidden=false;}
+function hlHide(){HL.els=[];const b=$('#hlLayer');if(b){b.hidden=true;b.innerHTML='';}}
+function hlTick(){if(!HL.els.length)return;if(T()>HL.until)return hlHide();const rings=$$('#hlLayer .hlRing');HL.els.forEach((e,i)=>{const r=e.getBoundingClientRect(),g=rings[i];if(!g)return;g.style.left=(r.left-8)+'px';g.style.top=(r.top-8)+'px';g.style.width=(r.width+16)+'px';g.style.height=(r.height+16)+'px';});}
+function curStepText(){if(RUN&&!RUN.done&&!$('#pracCard').hidden){const g=RUN.d.goals[RUN.step];return g?g.t:'';}if(LES!=null){const L=LESSONS[LES];return L&&L.steps[LSTEP]?L.steps[LSTEP].t:'';}return'';}
+function showHelp(){
+ const txt=curStepText();if(!txt){toast('Abre una lección o práctica para ver la ayuda del paso.',2000);return;}
+ const ks=helpKeys(txt),d=helpDeck(txt);fullMixerForLesson();
+ const parts=ks.map(k=>HELP[k]);const box=$('#helpBox');
+ box.innerHTML=`<div class="hbH"><b>❓ Cómo hacer este paso</b><button class="x" id="hbX" aria-label="Cerrar">✕</button></div><p class="hbStep">${esc(txt)}</p>
+ ${parts.length?parts.map(h=>`<h4>${esc(h.t)}</h4><ol>${h.how.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="hbF">🎛 <b>En tu FLX4:</b> ${esc(h.flx)}</p>`).join(''):'<p>Sigue el texto del paso y mira el coach en la parte de arriba: te dice qué ajustar.</p>'}
+ <div class="brow">${parts.length?'<button class="btn acc" id="hbShow">👉 Muéstrame dónde</button>':''}<button class="btn" id="hbSkip">Saltar este paso</button><button class="btn ai" id="hbAI">🧠 Pregúntale al coach</button></div><div class="aiout" id="hbOut"></div>`;
+ box.hidden=false;HELPSTEP.nag=false;$('#helpFab')&&$('#helpFab').classList.remove('nag');
+ $('#hbX').onclick=()=>{box.hidden=true;hlHide();};
+ if($('#hbShow'))$('#hbShow').onclick=()=>hlShow(ks.flatMap(k=>HELP[k].sel(d)));
+ $('#hbSkip').onclick=()=>{box.hidden=true;hlHide();if(RUN&&!RUN.done&&!$('#pracCard').hidden){RUN.step++;if(RUN.step>=RUN.d.goals.length)finishDrill();else renderRun();}else{const b=$('#lcSkip');if(b)b.click();}};
+ $('#hbAI').onclick=()=>askAI(aiPrompt('Estoy atascado en este paso de una lección de DECKS: "'+txt+'". Explícame en pasos muy simples qué hacer, qué debería escuchar y cómo hacerlo con la controladora Pioneer DDJ-FLX4 si aplica.',coachContext()),$('#hbOut'),$('#hbAI'));
+ if(parts.length)hlShow(ks.flatMap(k=>HELP[k].sel(d)));
+}
+let lessonMx=false;
+function fullMixerForLesson(){if(!RB.on)return;document.body.classList.remove('mx-compact','mx-hidden');document.body.classList.add('lesMx');lessonMx=true;}
+function helpTick(){
+ hlTick();
+ const active=(LES!=null&&!$('#lessonCard').hidden)||(RUN&&!RUN.done&&!$('#pracCard').hidden);
+ const fab=$('#helpFab');if(fab)fab.hidden=!active;
+ if(active&&RB.on&&!lessonMx)fullMixerForLesson();
+ if(!active&&lessonMx){lessonMx=false;document.body.classList.remove('lesMx');rbApply();const hb=$('#helpBox');if(hb)hb.hidden=true;hlHide();}
+ if(!active)return;
+ const key=(RUN&&!$('#pracCard').hidden?'r'+RUN.d.id+':'+RUN.step:'l'+LES+':'+LSTEP);
+ if(key!==HELPSTEP.key){HELPSTEP={key,t0:T(),nag:false};const hb=$('#helpBox');if(hb&&!hb.hidden)hb.hidden=true;hlHide();if(fab)fab.classList.remove('nag');return;}
+ if(!HELPSTEP.nag&&T()-HELPSTEP.t0>40){HELPSTEP.nag=true;if(fab)fab.classList.add('nag');toast('¿Te ayudo con este paso? Toca ❓ AYUDA.',3500);}
+}
+function helpMount(){
+ const fab=document.createElement('button');fab.id='helpFab';fab.hidden=true;fab.textContent='❓ AYUDA';fab.onclick=showHelp;document.body.appendChild(fab);
+ const hb=document.createElement('div');hb.id='helpBox';hb.hidden=true;document.body.appendChild(hb);
+ const hl=document.createElement('div');hl.id='hlLayer';hl.hidden=true;document.body.appendChild(hl);
+ const lb=$('#lessonCard .lcBtns');if(lb){const b=document.createElement('button');b.textContent='❓ Ayuda';b.onclick=showHelp;lb.prepend(b);}
+ const pb=$('#pracCard .lcBtns');if(pb){const b=document.createElement('button');b.textContent='❓ Ayuda';b.onclick=showHelp;pb.prepend(b);}
+ setInterval(()=>{try{helpTick();}catch(e){}},200);
+ /* TAP por teclado: ahora es una función más de ⌨ Teclado (keys.js) */
+}
+
 /* ---------- MONTAJE DEL DOM ---------- */
 function mount(){
  const bar=document.createElement('section');bar.id='pulseBar';
@@ -1340,9 +1423,9 @@ function mount(){
  const lc=$('#lessonCard');new MutationObserver(()=>{if(!lc.hidden&&RUN){pc.hidden=true;RUN=null;}}).observe(lc,{attributes:true,attributeFilter:['hidden']});
  {const fb=$('#mLoad .filebtn');if(fb){const l=document.createElement('label');l.className='filebtn';l.style.marginTop='8px';l.textContent='📂 Cargar carpeta completa a la biblioteca';attachDirPicker(l);fb.after(l);const pm=document.createElement('p');pm.id='ldMsg';pm.className='mut';pm.style.fontSize='12px';l.after(pm);}
   const mb=$('#mLoad .mbox');if(mb){mb.addEventListener('dragover',e=>e.preventDefault());mb.addEventListener('drop',async e=>{e.preventDefault();importFiles(await filesFromDrop(e.dataTransfer));});}}
- renderLoaderLib();renderBar(true);rbMount();
+ renderLoaderLib();renderBar(true);rbMount();helpMount();
 }
 mount();
 ['keydown','keyup'].forEach(t=>document.addEventListener(t,e=>{if(/^(TEXTAREA|SELECT|INPUT)$/.test(e.target.tagName))e.stopImmediatePropagation();},true));
-window.PULSE={_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
+window.PULSE={anJob,_MIDI:MIDI,refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
 })();

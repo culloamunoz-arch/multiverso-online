@@ -214,7 +214,8 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
 @media (max-width:380px){.knob .dial{width:32px;height:32px}}
 </style>
 <link rel="stylesheet" href="pulse.css">
-<link rel="manifest" href="../../manifest.webmanifest"><link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png"><meta name="theme-color" content="#120624"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Multiverso"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script src="../../visit.js" data-game="dj" defer></script></head>
+<link rel="stylesheet" href="extras.css">
+</head>
 <body>
 <header>
  <div class="brand"><span class="logo">◉<span>◉</span></span><b>DECKS</b><i>escuela dj</i></div>
@@ -262,6 +263,9 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
  <div class="tg"><div>Coach en pantalla<small>Te dice si el deck que entra va rápido, lento, adelantado o atrasado.</small></div><button class="sw2" data-set="coach"></button></div>
  <div class="tg"><div>Audífonos divididos (pre-escucha)<small>Con audífonos: oído izquierdo = la mezcla, oído derecho = el canal con 🎧 activo. Así escuchas el disco que entra antes de que lo oiga el público.</small></div><button class="sw2" data-set="split"></button></div>
  <div class="tg"><div>Cuadrícula de beats en la onda<small>Líneas de beat y compás sobre la forma de onda.</small></div><button class="sw2" data-set="grid"></button></div>
+ <div class="tg"><div>Ocultar los temas demo de entrenamiento<small>Quita los temas de práctica de tu biblioteca, del cargador, de la vista Rekordbox y del Auto mix, para que no se mezclen con los tuyos. Las lecciones de la Academia los siguen cargando solas cuando los necesitan. Puedes volver a mostrarlos aquí.</small></div><button class="sw2" data-set="hideDemos"></button></div>
+ <div class="tg"><div>Salida de audio (monitores y audífonos)<small>Elige la DDJ-FLX4 u otra tarjeta, reparte monitores y audífonos y haz pruebas de sonido.</small></div><button class="btn" id="btnSetRoute">🔊 Abrir</button></div>
+ <div class="tg"><div>Teclado (sin controladora)<small>Asigna las teclas que quieras a cada función.</small></div><button class="btn" id="btnSetKeys">⌨ Abrir</button></div>
 </div></div>
 
 <div class="modal" id="mHelp"><div class="mbox">
@@ -284,8 +288,9 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
  <h3>El mezclador</h3>
  <p><b>TRIM</b> nivela el volumen de entrada. <b>HI/MID/LOW</b> son agudos, medios y graves (todo a la izquierda = “kill”). <b>CFX</b> (filtro): izquierda pasa-bajos, derecha pasa-altos. El <b>fader</b> del canal y el <b>crossfader</b> deciden qué escucha el público. <b>BEAT FX</b>: elige ECO, REVERB o FLANGER, el tiempo (en beats), a qué canal (CH A / CH B), el nivel y pulsa ON. <b>HP MIX / HP VOL</b>: mezcla y volumen de audífonos (con “Audífonos divididos”). <b>TAP</b>: tócalo al ritmo para medir el BPM. <b>SUAVE/CORTE</b> cambia la curva del crossfader (CORTE es para scratch).<br>
  Controles giratorios: arrastra arriba/abajo (o rueda del mouse). Doble toque = valor por defecto.</p>
- <h3>Teclado (computador)</h3>
- <p>Q = play A · W = cue A · P = play B · O = cue B · Z / X = crossfader a A / B · S = sync B</p>
+ <h3>Teclado (sin controladora)</h3>
+ <p>Puedes mezclar solo con el teclado: mano izquierda = deck A, mano derecha = deck B. <b>Q / P</b> play · <b>W / O</b> cue · <b>R / U</b> sync · <b>T,G / Y,H</b> pitch · <b>1-4 / 7-0</b> hot cues · <b>← →</b> crossfader · <b>F1-F4</b> faders de canal. Todas se pueden cambiar.</p>
+ <p><button class="btn acc kbOpen" type="button">⌨ Abrir guía y asignar teclas</button></p>
  <h3>Spotify y YouTube Music</h3>
  <p>No se pueden conectar a esta app: ninguno permite que una web externa manipule su audio. Spotify Premium funciona dentro de djay, rekordbox y Serato. Aquí practica con los 4 temas demo (hechos para mezclar, con BPM exacto) o con tus propios archivos de audio.</p>
  <h3>Consejos</h3>
@@ -338,13 +343,13 @@ class DeckCore{
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const SEC_PER_REV=1.8; // 33 1/3 RPM
 const DPR=()=>Math.min(window.devicePixelRatio||1,2);
-let ctx,workletOK=false,masterG,limiter,outNormal,splitG,monoM,cueBus,masterAn;
+let ctx,workletOK=false,masterG,limiter,outNormal,splitG,monoM,cueBus,cueMono,masterAn;
 let A,B; const decks={};
 const EV={}; const ev=k=>{EV[k]=(EV[k]||0)+1;if(window.PULSE)PULSE.ev(k)}; const E=k=>EV[k]||0;
 const HOLD={}; let FDT=0.016;
 const wrapPh=x=>x-Math.round(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-let SET={hideBpm:false,coach:true,split:false,grid:true};
+let SET={hideBpm:false,coach:true,split:false,grid:true,hideDemos:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('dj_set')||'{}'))}catch(e){}
 let PROG={};try{PROG=JSON.parse(localStorage.getItem('dj_prog')||'{}')}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('dj_set',JSON.stringify(SET))}catch(e){}};
@@ -573,14 +578,17 @@ class Deck{
  setFilter(v){const f=this.filt,t=ctx.currentTime;if(Math.abs(v)<0.03){f.type='lowpass';f.frequency.setTargetAtTime(22000,t,0.01);f.Q.value=0;}else if(v<0){f.type='lowpass';f.frequency.setTargetAtTime(20000*Math.pow(0.012,-v),t,0.01);f.Q.value=5;}else{f.type='highpass';f.frequency.setTargetAtTime(20*Math.pow(260,v),t,0.01);f.Q.value=5;}}
  async loadBuffer(buf,meta){
   this.playing=false;this.send({t:'play',v:false,hard:true});
-  this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=true;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=[null,null,null,null,null,null,null,null];this.cuePrev=false;
+  this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=false;this.bpm=0;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=[null,null,null,null,null,null,null,null];this.cuePrev=false;
   let L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
   if(workletOK){const l2=new Float32Array(L),r2=new Float32Array(R);this.send({t:'load',L:l2,R:r2},[l2.buffer,r2.buffer]);}else this.send({t:'load',L,R});
   this.send({t:'tempo',v:this.tempo()});
-  this.peaks=computePeaks(buf);
-  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}
-  else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}
-  this.cue=this.firstBeat*this.sr;this.seek(this.cue);
+  this.preAn=null;this.analyzing=true;this.ui();
+  const job=window.PULSE&&PULSE.anJob?await PULSE.anJob(buf,meta):null;
+  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
+  else{this.peaks=computePeaks(buf);
+  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;this.analyzing=false;}
+  else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}}
+  this.loaded=true;this.cue=this.firstBeat*this.sr;this.seek(this.cue);
   this.buildVinyl();this.renderOv();this.ui();ev('load'+this.id);if(window.PULSE)PULSE.onLoad(this);
  }
  seek(p){if(!this.loaded)return;p=clamp(p,0,this.len-2);this.send({t:'seek',v:p});this.pos=p;this.lastT=performance.now();}
@@ -906,7 +914,7 @@ let XF,TAPBPM=0;
 function xfGains(){const x=(MX.xf+1)/2;if(MX.curve==='cut')return[clamp((1-x)/0.06,0,1),clamp(x/0.06,0,1)];return[Math.cos(x*Math.PI/2),Math.sin(x*Math.PI/2)];}
 function applyXF(){const[a,b]=xfGains();A.xg.gain.value=a;B.xg.gain.value=b;}
 function audible(d){const g=xfGains()[d===A?0:1];return Math.pow(MX[d.id].fader,1.6)*g;}
-function applySplit(){if(!outNormal)return;outNormal.gain.value=SET.split?0:1;splitG.gain.value=SET.split?1:0;monoM.gain.value=Math.min(1,2*(1-HP.mix))*Math.min(1,HP.vol*1.4);cueBus.gain.value=Math.min(1,2*HP.mix)*Math.min(1,HP.vol*1.4);}
+function applySplit(){if(!outNormal)return;if(window.ROUTE&&ROUTE.state&&ROUTE.state.g){ROUTE.apply();return;}outNormal.gain.value=SET.split?0:1;splitG.gain.value=SET.split?1:0;monoM.gain.value=Math.min(1,2*(1-HP.mix))*Math.min(1,HP.vol*1.4);cueMono.gain.value=Math.min(1,2*HP.mix)*Math.min(1,HP.vol*1.4);}
 
 /* ================= AUDIO INIT ================= */
 async function loadWorklet(){
@@ -931,10 +939,11 @@ async function initAudio(){
  masterG.connect(limiter);masterAn=ctx.createAnalyser();masterAn.fftSize=1024;limiter.connect(masterAn);
  outNormal=ctx.createGain();limiter.connect(outNormal);outNormal.connect(ctx.destination);
  monoM=ctx.createGain();monoM.channelCount=1;monoM.channelCountMode='explicit';monoM.channelInterpretation='speakers';limiter.connect(monoM);
- cueBus=ctx.createGain();cueBus.channelCount=1;cueBus.channelCountMode='explicit';cueBus.channelInterpretation='speakers';
- const mer=ctx.createChannelMerger(2);monoM.connect(mer,0,0);cueBus.connect(mer,0,1);splitG=ctx.createGain();mer.connect(splitG);splitG.connect(ctx.destination);
+ cueBus=ctx.createGain();cueBus.channelCount=2;cueBus.channelCountMode='explicit';cueBus.channelInterpretation='speakers';
+ cueMono=ctx.createGain();cueMono.channelCount=1;cueMono.channelCountMode='explicit';cueMono.channelInterpretation='speakers';cueBus.connect(cueMono);
+ const mer=ctx.createChannelMerger(2);monoM.connect(mer,0,0);cueMono.connect(mer,0,1);splitG=ctx.createGain();mer.connect(splitG);splitG.connect(ctx.destination);
  applySplit();
- initFx();makeSamples();A.buildAudio();B.buildAudio();buildMixer();
+ initFx();makeSamples();A.buildAudio();B.buildAudio();buildMixer();if(window.ROUTE)ROUTE.init();
 }
 
 /* ================= LOADING ================= */
@@ -1146,7 +1155,7 @@ function wire(){
  $('#btnHelp').addEventListener('click',()=>$('#mHelp').classList.add('open'));
  $('#btnSet').addEventListener('click',()=>$('#mSet').classList.add('open'));
  $$('.modal').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close'))m.classList.remove('open');});});
- $$('[data-set]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.set;SET[k]=!SET[k];saveSet();syncSettingsUI();}));
+ $$('[data-set]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.set;SET[k]=!SET[k];saveSet();syncSettingsUI();if(k==='hideDemos'&&window.PULSE&&PULSE.refreshLib)PULSE.refreshLib();}));
  $$('.wzoom button').forEach(b=>b.addEventListener('click',()=>{const z=+b.dataset.z;WIN=clamp(WIN*(z>0?1.5:1/1.5),1.5,20);}));
  $('#lcToggle').addEventListener('click',()=>$('#lessonCard').classList.toggle('min'));
  $('#lcStep').addEventListener('click',()=>$('#lessonCard').classList.toggle('min'));
@@ -1155,9 +1164,7 @@ function wire(){
  $('#lcNext').addEventListener('click',()=>startLesson(LES+1));
  $('#lcList').addEventListener('click',()=>$('#mAcad').classList.add('open'));
  $('#lcPrep').addEventListener('click',async()=>{const b=$('#lcPrep');b.disabled=true;try{await LESSONS[LES].prep();}catch(e){}b.disabled=false;$('#lessonCard').classList.add('min');});
- document.addEventListener('keydown',e=>{if(e.repeat||!ctx||e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();
-  if(k==='q')A.togglePlay();else if(k==='p')B.togglePlay();else if(k==='w')A.cueDown();else if(k==='o')B.cueDown();else if(k==='z')XF.set(-1);else if(k==='x')XF.set(1);else if(k==='s')B.sync();});
- document.addEventListener('keyup',e=>{if(!ctx)return;const k=e.key.toLowerCase();if(k==='w')A.cueUp();else if(k==='o')B.cueUp();});
+ /* el teclado lo maneja keys.js (teclas configurables) */
  document.addEventListener('gesturestart',e=>e.preventDefault());
  document.addEventListener('pointerdown',resumeCtx,{passive:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeCtx();});
@@ -1181,9 +1188,12 @@ $('#startBtn').addEventListener('click',async()=>{
  try{await initAudio();}catch(e){btn.textContent='Tu navegador no soporta audio web';return;}
  $('#startOv').style.display='none';A.resize();B.resize();requestAnimationFrame(frame);
  if(!workletOK)console.log('Usando ScriptProcessor (modo compatibilidad)');
- try{await loadDemo(A,'d2');await loadDemo(B,'d3');toast('Listo: “Valparaíso” en A y “Atacama” en B. Abre 🎓 Academia para empezar.',3500);}catch(e){}
+ if(SET.hideDemos){toast('Listo. Carga tu música en cada deck (⏏ LOAD o agrega una carpeta).',3500);}
+ else try{await loadDemo(A,'d2');await loadDemo(B,'d3');toast('Listo: “Valparaíso” en A y “Atacama” en B. Abre 🎓 Academia para empezar.',3500);}catch(e){}
 });
 </script>
 <script src="pulse.js"></script>
+<script src="route.js"></script>
+<script src="keys.js"></script>
 </body>
 </html>
