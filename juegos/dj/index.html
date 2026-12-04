@@ -574,7 +574,7 @@ class Deck{
   this.an=ctx.createAnalyser();this.an.fftSize=1024;this.anBuf=new Float32Array(1024);
   this.fader=ctx.createGain();this.xg=ctx.createGain();this.cueG=ctx.createGain();this.cueG.gain.value=0;
   this.node.connect(this.trim);this.trim.connect(this.eqL);this.eqL.connect(this.eqM);this.eqM.connect(this.eqH);this.eqH.connect(this.filt);
-  this.filt.connect(this.an);this.filt.connect(this.fader);this.fader.connect(this.xg);
+  this.dryG=ctx.createGain();this.filt.connect(this.an);this.filt.connect(this.dryG);this.dryG.connect(this.fader);this.fader.connect(this.xg);
   this.fxD=ctx.createGain();this.xg.connect(this.fxD);this.fxD.connect(masterG); // fxD: los efectos TRANS y ROLL cortan el original por aquí
   // Color FX por canal (DUB ECO, SPACE, CRUSH, RUIDO) en paralelo al filtro
   this.cfx={type:0,smart:false,v:0};
@@ -585,11 +585,27 @@ class Deck{
    const sh=c.createWaveShaper(),cur=new Float32Array(2049);for(let i=0;i<2049;i++){cur[i]=Math.round((i/1024-1)*48)/48;}sh.curve=cur;const cl=bq('lowpass',6500),cg=c.createGain();cg.gain.value=0;send.connect(sh);sh.connect(cl);cl.connect(cg);cg.connect(sum);
    const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
    const ns=c.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=bq('highpass',1200),ng=c.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(sum);ns.start();
-   this.cfxN={ed,eg,sg,cg,nf,ng};}
+   // SMART CFX: modulación de tono (delay corto con LFO, tipo chorus/vibrato) que entra con la perilla
+   const pd=c.createDelay(0.1);pd.delayTime.value=0.014;const lfo=c.createOscillator();lfo.frequency.value=0.7;const ld=c.createGain();ld.gain.value=0.0035;lfo.connect(ld);ld.connect(pd.delayTime);lfo.start();const pg=c.createGain();pg.gain.value=0;send.connect(pd);pd.connect(pg);pg.connect(sum);
+   this.cfxN={ed,eg,sg,cg,nf,ng,efb,pg,lfo};}
   this.fxS=ctx.createGain();this.fxS.gain.value=0;this.xg.connect(this.fxS);this.fxS.connect(fxIn);this.filt.connect(this.cueG);this.cueG.connect(cueBus);
   this.send({t:'tempo',v:this.tempo()});
  }
  setFilter(v){this.cfx.v=v;const f=this.filt,t=ctx.currentTime,cx=this.cfx,ty=cx.type,N=this.cfxN,a=Math.abs(v);
+  if(cx.smart){ // SMART CFX = macro: una sola perilla mueve varios parámetros a la vez siguiendo curvas
+   const s=a<0.03?0:a,k=s*s*(3-2*s),R=k*k; // k: curva suave · R: entra más tarde y más fuerte
+   if(s===0){f.type='lowpass';f.frequency.setTargetAtTime(22000,t,0.01);f.Q.setTargetAtTime(0,t,0.01);}
+   else if(v<0){f.type='lowpass';f.frequency.setTargetAtTime(20000*Math.pow(0.012,s),t,0.01);f.Q.setTargetAtTime(1+9*R,t,0.02);}       // izquierda: filtro pasa-bajos + resonancia creciente
+   else{f.type='highpass';f.frequency.setTargetAtTime(20*Math.pow(260,s),t,0.01);f.Q.setTargetAtTime(1+6*R,t,0.02);}                    // derecha: filtro pasa-altos
+   const bl=this.bpm?60/this.effBpm():0.5;N.ed.delayTime.setTargetAtTime(clamp(bl*0.75,0.05,1.9),t,0.05);
+   N.eg.gain.setTargetAtTime(v>0?k*0.85:k*0.4,t,0.03);          // eco: más presente hacia la derecha
+   N.efb.gain.setTargetAtTime(0.3+0.45*R,t,0.05);               // realimentación del eco sube con la perilla
+   N.sg.gain.setTargetAtTime(v<0?k*1.1:k*0.5,t,0.03);           // reverb: más presente hacia la izquierda
+   N.pg.gain.setTargetAtTime(R*0.5,t,0.05);                     // modulación de tono (vibrato/chorus) en el extremo
+   N.cg.gain.setTargetAtTime(0,t,0.02);N.ng.gain.setTargetAtTime(0,t,0.02);
+   this.dryG.gain.setTargetAtTime(1-0.4*k,t,0.03);              // ducking: el original baja para dejar paso a los efectos
+   return;}
+  N.efb.gain.setTargetAtTime(0.55,t,0.05);N.pg.gain.setTargetAtTime(0,t,0.05);this.dryG.gain.setTargetAtTime(1,t,0.03);
   if((ty!==0&&!cx.smart)||a<0.03){f.type='lowpass';f.frequency.setTargetAtTime(22000,t,0.01);f.Q.value=0;}else if(v<0){f.type='lowpass';f.frequency.setTargetAtTime(20000*Math.pow(0.012,-v),t,0.01);f.Q.value=5;}else{f.type='highpass';f.frequency.setTargetAtTime(20*Math.pow(260,v),t,0.01);f.Q.value=5;}
   const on=(ty!==0&&a>=0.03)?a:0;
   N.eg.gain.setTargetAtTime(ty===1?on*0.95:0,t,0.02);N.sg.gain.setTargetAtTime(ty===2?on*1.1:0,t,0.02);N.cg.gain.setTargetAtTime(ty===3?on*0.9:0,t,0.02);N.ng.gain.setTargetAtTime(ty===4?on*0.3:0,t,0.02);
@@ -601,7 +617,7 @@ class Deck{
   this.scrTarget=clamp(this.scrTarget+delta,0,this.len-4);
   clearTimeout(this._st);this._st=setTimeout(()=>{if(this._scrubOwn&&!this.touching){this._scrubOwn=false;this.scratching=false;this.send({t:'scr',on:false});}},140);}
  cfxCycle(){const cx=this.cfx;cx.type=(cx.type+1)%CFXN.length;this.setFilter(cx.v);this.cfxUi();ev('cfxType'+this.id);}
- cfxSmart(){const cx=this.cfx;cx.smart=!cx.smart;this.setFilter(cx.v);this.cfxUi();ev('cfxSmart'+this.id);toast(`CFX ${this.id}: SMART ${cx.smart?'activado (filtro + efecto)':'apagado'}`,1400);}
+ cfxSmart(){const cx=this.cfx;cx.smart=!cx.smart;this.setFilter(cx.v);this.cfxUi();ev('cfxSmart'+this.id);toast(`CFX ${this.id}: SMART ${cx.smart?'activado: una perilla mueve filtro, resonancia, eco, reverb, ducking y modulación':'apagado'}`,1400);}
  cfxUi(){const ch=$(`.ch[data-id=${this.id}]`);if(!ch)return;const t=$('.cfxt',ch),m=$('.cfxs',ch);if(t){t.textContent=CFXN[this.cfx.type];t.classList.toggle('on',this.cfx.type>0);}if(m)m.classList.toggle('on',this.cfx.smart);}
  async loadBuffer(buf,meta){
   this.playing=false;this.send({t:'play',v:false,hard:true});
@@ -847,7 +863,7 @@ function deckHTML(id){return `
 /* ================= MIXER ================= */
 const MX={A:{},B:{},xf:0,curve:'smooth',master:0.85};
 const knob=(k,l)=>`<div class="knob" data-k="${k}"><div class="dial"><i></i></div><span>${l}</span></div>`;
-function chHTML(id){return `<div class="ch" data-id="${id}"><div class="chl">CH ${id==='A'?1:2} · ${id}</div><div class="knobs">${knob('gain','TRIM')}${knob('hi','HI')}${knob('mid','MID')}${knob('low','LOW')}${knob('filter','CFX')}<div class="cfxr"><button class="cfxt" aria-label="Tipo de efecto de color" title="Tipo de CFX">FILTRO</button><button class="cfxs" aria-label="Smart CFX" title="SMART CFX: filtro + efecto a la vez">SMART</button></div><button class="pfl" aria-label="Pre-escucha">🎧 CUE</button></div>
+function chHTML(id){return `<div class="ch" data-id="${id}"><div class="chl">CH ${id==='A'?1:2} · ${id}</div><div class="knobs">${knob('gain','TRIM')}${knob('hi','HI')}${knob('mid','MID')}${knob('low','LOW')}${knob('filter','CFX')}<div class="cfxr"><button class="cfxt" aria-label="Tipo de efecto de color" title="Tipo de CFX">FILTRO</button><button class="cfxs" aria-label="Smart CFX" title="SMART CFX: la perilla mueve filtro, resonancia, eco, reverb, ducking y modulación a la vez">SMART</button></div><button class="pfl" aria-label="Pre-escucha">🎧 CUE</button></div>
 <div class="chf"><div class="vu"><div class="fill"></div></div><div class="fader v chfader"><div class="track"></div><div class="cap"></div></div></div></div>`}
 const FXN=['ECO','REVERB','FLANGER','DELAY','PING PONG','SPIRAL','SHIMMER','PHASER','FILTRO','TRANS','ROLL'],FXDIV=[0.125,0.25,0.5,0.75,1,2,4],FXDL=['1/8','1/4','1/2','3/4','1','2','4'];
 const FX={sel:0,div:2,on:false,asg:{A:true,B:true},lvl:0.5};
