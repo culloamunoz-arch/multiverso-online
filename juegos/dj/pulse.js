@@ -1134,7 +1134,7 @@ let rbT=0;function rbTick(){if(!RB.on)return;const t=T();if(t-rbT>2){rbT=t;if(RB
 
 /* ---------- PIONEER DDJ-FLX4 (Web MIDI) ---------- */
 const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{},map:LS.get('dj_midi_map',{}),learn:null};
-const MLEARN={smartA:'SMART CFX · canal 1',smartB:'SMART CFX · canal 2',typeA:'Tipo de CFX · canal 1',typeB:'Tipo de CFX · canal 2',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
+const MLEARN={sfader:'SMART FADER',smartA:'SMART CFX · canal 1',smartB:'SMART CFX · canal 2',typeA:'Tipo de CFX · canal 1',typeB:'Tipo de CFX · canal 2',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
 const mKey=(st,d1)=>{const ty=st&0xF0,ch=st&0x0F;return (ty===0x80?(0x90|ch):st).toString(16)+':'+((ty===0xB0&&d1<0x40)?(d1&0x1F):d1).toString(16);};
 const mUnmap=a=>{Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===a)MIDI.map[q]=undefined;});Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===undefined)Reflect.deleteProperty(MIDI.map,q);});};
 async function midiInit(manual){
@@ -1183,6 +1183,7 @@ function onMidi(e){
   if(ok){const k=mKey(st,d1);mUnmap(MIDI.learn);MIDI.map[k]=MIDI.learn;LS.set('dj_midi_map',MIDI.map);const nm=MLEARN[MIDI.learn];MIDI.learn=null;toast('✔ '+nm+' aprendido ('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
   return;}
  {const act=MIDI.map[mKey(st,d1)];
+  if(act==='sfader'){if(press&&window.SMART)SMART.fader.toggle();return;}
   if(act){const d=/A$/.test(act)?A:B;
    if(/^cfx/.test(act)){if(type===0xB0&&d1<0x20){const cv=clamp(val/127*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;const c=CTL[d.id];c&&c.filter&&c.filter.set(cen);}return;}
    if(press){if(/^smart/.test(act))d.cfxSmart();else if(/^type/.test(act))d.cfxCycle();}
