@@ -870,7 +870,7 @@ function buildMixer(){
   mk('filter',v=>{d.setFilter(v);if(v<-0.5)ev('filtL'+id);if(v>0.5)ev('filtR'+id);});
   MX[id].fader=0.85;CTL[id].fader=makeFader($('.chfader',ch),{min:0,max:1,value:0.85,def:0.85,onChange:v=>{MX[id].fader=v;d.fader.gain.value=Math.pow(v,1.6);}});
   d.fader.gain.value=Math.pow(0.85,1.6);
-  const pf=$('.pfl',ch);pf.addEventListener('click',()=>{d.pfl=!d.pfl;pf.classList.toggle('on',d.pfl);d.cueG.gain.value=d.pfl?1:0;if(d.pfl&&!SET.split&&!(window.ROUTE&&ROUTE.effective()==='flx4'))toast('🎧 Para pre-escuchar abre 🔊 Salida: elige la FLX4 con 4 canales o “Audífonos divididos”',3600);});
+  const pf=$('.pfl',ch);pf.addEventListener('click',()=>{d.pfl=!d.pfl;pf.classList.toggle('on',d.pfl);d.cueG.gain.value=d.pfl?1:0;if(d.pfl&&(window.ROUTE?ROUTE.effective()==='stereo':!SET.split))toast('🎧 Para pre-escuchar abre 🔊 Salida: elige 4 canales, “Audífonos divididos” o “Audífonos por otra salida”',3600);});
  });
  CTL.master=makeKnob($('[data-k=master]'),{min:0,max:1,value:0.85,def:0.85,onChange:v=>{MX.master=v;masterG.gain.value=v*1.1;}});
  CTL.hpmix=makeKnob($('[data-k=hpmix]'),{min:0,max:1,value:0.5,def:0.5,onChange:v=>{HP.mix=v;applySplit();}});

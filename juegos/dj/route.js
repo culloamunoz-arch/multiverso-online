@@ -17,6 +17,7 @@ const R={
  phMix:LSget('dj_route_phmix','soft'),   // 'soft' = mezcla por software · 'cue' = solo pre-escucha (la perilla MIX de la FLX4 mezcla)
  sink:LSget('dj_route_sink',''),
  sinkLabel:LSget('dj_route_sinklabel',''),
+ hpSink:LSget('dj_route_hpsink',''),hpLabel:LSget('dj_route_hplabel',''),hpDest:null,hpEl:null,
  devs:[],labelsOK:false,g:null,err:'',lastEffective:'stereo'
 };
 
@@ -41,6 +42,7 @@ function build4(c,mstSrc,cueSrc){
 function init(){
  const c=ctx;
  R.g=build4(c,limiter,cueBus);
+ try{R.hpDest=c.createMediaStreamDestination();}catch(e){R.hpDest=null;}
  // medidores L/R de monitores y audífonos (la mezcla de audífonos existe siempre, aunque no salga por 3-4)
  const mk=(src)=>{const sp=c.createChannelSplitter(2),a=c.createAnalyser(),b=c.createAnalyser();a.fftSize=b.fftSize=512;src.connect(sp);sp.connect(a,0);sp.connect(b,1);return[a,b,new Float32Array(512)];};
  R.mM=mk(limiter);R.mP=mk(R.g.hp);
@@ -60,7 +62,9 @@ function init(){
  apply();
 }
 function canFlx4(){try{return ctx.destination.maxChannelCount>=4;}catch(e){return false;}}
+function hpOut(){return !!(R.hpDest&&typeof HTMLMediaElement!=='undefined'&&typeof HTMLMediaElement.prototype.setSinkId==='function');}
 function effective(){
+ if(R.mode==='dual')return(hpOut()&&R.hpSink)?'dual':'stereo';
  // Si la salida tiene 4 canales y no elegiste otro modo a mano, usar 4 canales solo (monitores 1-2, audífonos 3-4)
  const m=(R.mode==='flx4'||(R.mode==null&&canFlx4()))?'flx4':((typeof SET!=='undefined'&&SET.split)?'split':'stereo');
  return(m==='flx4'&&!canFlx4())?'stereo':m;
@@ -77,7 +81,7 @@ function apply(){
  const m=effective();R.lastEffective=m;
  const vol=Math.min(1,HP.vol*1.4),mixCue=Math.min(1,2*(1-HP.mix)),mixMst=Math.min(1,2*HP.mix); // izquierda = CUE, derecha = MASTER (igual que la perilla MIX de la FLX4)
  // modo estéreo / dividido (cadena original)
- outNormal.gain.value=m==='stereo'?1:0;
+ outNormal.gain.value=(m==='stereo'||m==='dual')?1:0;
  splitG.gain.value=m==='split'?1:0;
  monoM.gain.value=mixMst*vol;cueMono.gain.value=mixCue*vol;
  // modo 4 canales
@@ -86,6 +90,14 @@ function apply(){
  g.cueMix.gain.value=R.phMix==='cue'?1:mixCue;
  g.mstMix.gain.value=R.phMix==='cue'?0:mixMst;
  g.hp.gain.value=vol;
+ // audífonos por otra salida: la mezcla de audífonos va a un segundo dispositivo
+ if(R.hpDest){
+  if(m==='dual'){
+   try{g.hp.connect(R.hpDest);}catch(e){}
+   if(!R.hpEl){R.hpEl=new Audio();R.hpEl.autoplay=true;R.hpEl.srcObject=R.hpDest.stream;}
+   R.hpEl.setSinkId(R.hpSink).then(()=>R.hpEl.play()).catch(e=>{R.err='No pude usar esa salida para los audífonos: '+(e&&e.message||e);if($('#mRoute.open'))render();});
+  }else{try{g.hp.disconnect(R.hpDest);}catch(e){}if(R.hpEl)R.hpEl.pause();}
+ }
  try{g.out.disconnect();}catch(e){}
  if(m==='flx4'){setDest(4);g.out.connect(ctx.destination);g.out.gain.value=1;}
  else{g.out.gain.value=0;setDest(2);}
@@ -159,7 +171,7 @@ function diag(){
  ok('Salida elegida',currentLabel());
  if(window.self!==window.top)warn('Estás dentro de claude.ai','Aquí el navegador bloquea MIDI y el cambio de salida. Para usar la FLX4 abre el sitio, el archivo HTML o el instalador.');
  const n=(()=>{try{return ctx.destination.maxChannelCount;}catch(e){return 2;}})();
- n>=4?ok('Canales de la salida',`${n} canales: sirve para monitores (1-2) + audífonos (3-4).`):warn('Canales de la salida',`${n} canales. La FLX4 expone 4 (master 1-2 y audífonos 3-4); si ves 2, el sistema la está abriendo en estéreo. Elige la FLX4 como salida y, en Windows, instala el driver de Pioneer DJ (Configuración → Sonido → DDJ-FLX4 → Propiedades → Avanzado).`);
+ n>=4?ok('Canales de la salida',`${n} canales: sirve para monitores (1-2) + audífonos (3-4).`):warn('Canales de la salida',`${n} canales. La FLX4 expone 4 (master 1-2 y audífonos 3-4); si ves 2, el sistema la está abriendo en estéreo. Elige la FLX4 como salida. En Mac: Configuración de Audio MIDI → DDJ-FLX4 → Salida → Configurar altavoces → Multicanal (cuatro canales) y reinicia DECKS. En Windows: instala el driver de Pioneer DJ (Configuración → Sonido → DDJ-FLX4 → Propiedades → Avanzado).`);
  const flx=R.devs.find(d=>FLX_RE.test(d.label||''));
  if(flx)ok('FLX4 como salida de audio','Detectada: '+flx.label);
  else if(!R.labelsOK)warn('FLX4 como salida de audio','No puedo ver los nombres de las salidas. Toca “Elegir salida…” para darle permiso al navegador.');
@@ -168,7 +180,8 @@ function diag(){
  if(md){/conectada/.test(md.status)?ok('FLX4 por MIDI (controles)','Conectada: perillas, faders y pads responden.'):warn('FLX4 por MIDI (controles)',md.status||'Sin conectar');}
  const m=R.lastEffective;
  if(R.mode==='flx4'&&m!=='flx4')bad('Modo 4 canales no disponible','Pediste monitores 1-2 + audífonos 3-4, pero la salida actual solo tiene '+n+' canales. Por ahora todo sale por estéreo.');
- else ok('Modo activo',{stereo:'Estéreo normal (sin audífonos separados)',split:'Audífonos divididos: izquierda = mezcla, derecha = pre-escucha',flx4:'4 canales: monitores = 1-2, audífonos = 3-4'}[m]);
+ else if(R.mode==='dual'&&m!=='dual')warn('Audífonos por otra salida','Elige abajo el dispositivo para los audífonos.');
+ else ok('Modo activo',{dual:'Monitores por la salida elegida · audífonos por otra salida: '+(R.hpLabel||'—'),stereo:'Estéreo normal (sin audífonos separados)',split:'Audífonos divididos: izquierda = mezcla, derecha = pre-escucha',flx4:'4 canales: monitores = 1-2, audífonos = 3-4'}[m]);
  if(R.err)bad('Aviso',R.err);
  return L;
 }
@@ -196,7 +209,8 @@ function render(){
  const sel=ctx&&ctx.sinkId&&typeof ctx.sinkId==='string'?ctx.sinkId:'';
  const opts=[`<option value="">Salida predeterminada del sistema</option>`].concat(R.devs.filter(d=>d.deviceId!=='default'&&d.deviceId!=='communications').map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===sel?'selected':''}>${esc(d.label||('Salida '+(i+1)))}</option>`)).join('');
  const icon={ok:'✅',warn:'⚠️',bad:'❌'};
- const mode=(k,t,d,dis)=>`<label class="rmM ${eff===k||(R.mode==='flx4'&&k==='flx4')?'on':''} ${dis?'dis':''}"><input type="radio" name="rmMode" value="${k}" ${(R.mode==='flx4'?k==='flx4':(k===(typeof SET!=='undefined'&&SET.split?'split':'stereo')))?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`;
+ const cur=(R.mode==='flx4'||R.mode==='dual')?R.mode:(typeof SET!=='undefined'&&SET.split?'split':'stereo');
+ const mode=(k,t,d,dis)=>`<label class="rmM ${eff===k||(cur===k)?'on':''} ${dis?'dis':''}"><input type="radio" name="rmMode" value="${k}" ${cur===k?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`;
  m.innerHTML=`<div class="mbox"><h2>🔊 Salida de audio<button class="x" data-close>✕</button></h2>
  <p class="mut" style="font-size:13px;margin-top:0">Aquí eliges por dónde suena DECKS: los <b>monitores</b> (parlantes) y tus <b>audífonos</b>. Con la DDJ-FLX4 conectada por USB, la salida master va por los canales 1-2 y los audífonos por los 3-4.</p>
  <h3>Diagnóstico</h3>
@@ -208,6 +222,8 @@ function render(){
  ${mode('stereo','Estéreo normal','Todo por la salida elegida. Sin audífonos separados.',false)}
  ${mode('split','Audífonos divididos (cualquier tarjeta estéreo)','Izquierda = mezcla que escucha el público, derecha = pre-escucha. Úsalo con unos audífonos conectados a la misma salida (cable en Y).',false)}
  ${mode('flx4','DDJ-FLX4 / interfaz de 4 canales','Monitores = canales 1-2 · Audífonos = canales 3-4. '+(n>=4?'✔ Tu salida tiene '+n+' canales.':'⚠ Tu salida actual solo tiene '+n+' canales.'),false)}
+ ${mode('dual','Audífonos por otra salida (jack del Mac, Bluetooth u otra tarjeta)','Los monitores salen por la salida elegida (la FLX4) y los audífonos por otro dispositivo. Sirve cuando la FLX4 solo abre 2 canales. La pre-escucha llega con un poco de retraso, normal para escuchar un tema antes de mezclarlo.',false)}
+ <div id="rmHp" style="${R.mode==='dual'?'':'display:none'};margin:-2px 0 8px"><select class="in" id="rmHpSel">${[`<option value="">— elige la salida de audífonos —</option>`].concat(R.devs.filter(d=>d.deviceId!=='communications'&&d.deviceId!==sel).map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===R.hpSink?'selected':''}>${esc(d.label||('Salida '+(i+1)))}</option>`)).join('')}</select>${hpOut()?'':'<small class="mut">Este navegador no permite elegir una segunda salida.</small>'}</div>
  <div id="rmPh" style="${R.mode==='flx4'?'':'display:none'}"><label class="tg" style="border:none"><span>Audífonos en 4 canales<small>“Mezcla por software”: el control HP MIX de DECKS (o la perilla MIX de la FLX4 por MIDI) mezcla master y pre-escucha. “Solo pre-escucha”: sale únicamente el canal con 🎧 CUE, y la mezcla la hace la propia FLX4.</small></span><select id="rmPhSel" class="in" style="width:auto"><option value="soft" ${R.phMix==='soft'?'selected':''}>Mezcla por software</option><option value="cue" ${R.phMix==='cue'?'selected':''}>Solo pre-escucha</option></select></label></div>
  <h3>3 · Pruebas de sonido</h3>
  <p class="mut" style="font-size:12.5px;margin:0 0 6px">Baja el volumen de tus parlantes y audífonos antes de probar. Cada tono dura un segundo.</p>
@@ -222,6 +238,7 @@ function render(){
  $('#rmSink',m).onchange=async e=>{const o=e.target.selectedOptions[0];await setSink(e.target.value,o&&o.value?o.textContent:'');render();};
  $('#rmPick',m).onclick=pickOutput;$('#rmRef',m).onclick=async()=>{await listDevices();render();};
  $$('input[name=rmMode]',m).forEach(r=>r.onchange=()=>setMode(r.value));
+ {const hs=$('#rmHpSel',m);if(hs)hs.onchange=()=>{R.hpSink=hs.value;R.hpLabel=hs.value?hs.selectedOptions[0].textContent:'';LSset('dj_route_hpsink',R.hpSink);LSset('dj_route_hplabel',R.hpLabel);apply();render();};}
  {const ps=$('#rmPhSel',m);if(ps)ps.onchange=()=>{R.phMix=ps.value;LSset('dj_route_phmix',R.phMix);apply();};}
  $$('[data-t]',m).forEach(b=>b.onclick=()=>tone(b.dataset.t,+b.dataset.p));
  cancelAnimationFrame(liveRaf);liveLoop();
@@ -230,6 +247,7 @@ function setMode(k){
  R.mode=k;LSset('dj_route_mode',k);
  if(typeof SET!=='undefined'){SET.split=(k==='split');if(typeof saveSet==='function')saveSet();if(typeof syncSettingsUI==='function')syncSettingsUI();}
  apply();render();
+ if(k==='dual'&&!R.hpSink)toast('Elige abajo la salida para los audífonos.',3000);
  if(k==='flx4'&&!canFlx4())toast('Tu salida actual solo tiene 2 canales. Elige la FLX4 en el paso 1.',3600);
 }
 async function open(){await listDevices();render();}
