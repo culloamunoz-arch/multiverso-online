@@ -127,6 +127,8 @@ async function pickOutput(){
    await listDevices();
    await setSink(d.deviceId,d.label);
   }else{
+   // Safari / iPad: no permite elegir salida ni ver nombres; pedir micrófono solo da error
+   if(!sinkSupported()){R.err='Safari no permite elegir la salida desde la página y solo da 2 canales. La salida es la que tengas en el sistema. Para usar la FLX4 con monitores y audífonos separados abre el sitio en Chrome o Edge en un computador. Mientras tanto usa “Audífonos divididos” con cable en Y.';render();return;}
    // sin selector nativo: pedir permiso de micrófono solo para que el navegador muestre los nombres
    const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());await listDevices();
   }
