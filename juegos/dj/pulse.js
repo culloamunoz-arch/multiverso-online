@@ -1155,6 +1155,7 @@ function midiSend(a,b,c){for(const o of MIDI.outs){try{o.send([a,b,c]);}catch(e)
 function midiLed(key,a,b,on){const v=on?0x7F:0;if(MIDI.led[key]===v)return;MIDI.led[key]=v;midiSend(a,b,v);}
 let mdT=0;function midiTick(){if(!MIDI.outs.length)return;const t=T();if(t-mdT<0.12)return;mdT=t;
  [A,B].forEach((d,ch)=>{midiLed('p'+ch,0x90+ch,0x0B,d.playing&&!d.cuePrev);midiLed('c'+ch,0x90+ch,0x0C,d.loaded&&(!d.playing||d.cuePrev));
+  {const vv=Math.round(clamp(d.vu||0,0,1)*127);if(MIDI.led['v'+ch]!==vv){MIDI.led['v'+ch]=vv;midiSend(0xB0+ch,0x02,vv);}} // indicador de nivel del canal en la FLX4
   midiLed('l'+ch,0x90+ch,0x4D,!!d.loop);for(let i=0;i<8;i++)midiLed('h'+ch+i,0x97+ch*2,i,d.hot&&d.hot[i]!=null);});}
 const v7=v=>v/127,c7=v=>clamp((v-64)/63,-1,1);
 function hiRes(key,msb,lsb){return lsb==null?msb/127:((msb<<7)|lsb)/16383;}
