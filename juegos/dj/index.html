@@ -265,6 +265,7 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
  <div class="tg"><div>Cuadrícula de beats en la onda<small>Líneas de beat y compás sobre la forma de onda.</small></div><button class="sw2" data-set="grid"></button></div>
  <div class="tg"><div>Ocultar los temas demo de entrenamiento<small>Quita los temas de práctica de tu biblioteca, del cargador, de la vista Rekordbox y del Auto mix, para que no se mezclen con los tuyos. Las lecciones de la Academia los siguen cargando solas cuando los necesitan. Puedes volver a mostrarlos aquí.</small></div><button class="sw2" data-set="hideDemos"></button></div>
  <div class="tg"><div>Salida de audio (monitores y audífonos)<small>Elige la DDJ-FLX4 u otra tarjeta, reparte monitores y audífonos y haz pruebas de sonido.</small></div><button class="btn" id="btnSetRoute">🔊 Abrir</button></div>
+ <div class="tg"><div>Versión<small id="verTxt">DECKS · Escuela DJ</small></div></div>
  <div class="tg"><div>Teclado (sin controladora)<small>Asigna las teclas que quieras a cada función.</small></div><button class="btn" id="btnSetKeys">⌨ Abrir</button></div>
 </div></div>
 
@@ -841,7 +842,7 @@ function buildMixer(){
   mk('filter',v=>{d.setFilter(v);if(v<-0.5)ev('filtL'+id);if(v>0.5)ev('filtR'+id);});
   MX[id].fader=0.85;CTL[id].fader=makeFader($('.chfader',ch),{min:0,max:1,value:0.85,def:0.85,onChange:v=>{MX[id].fader=v;d.fader.gain.value=Math.pow(v,1.6);}});
   d.fader.gain.value=Math.pow(0.85,1.6);
-  const pf=$('.pfl',ch);pf.addEventListener('click',()=>{d.pfl=!d.pfl;pf.classList.toggle('on',d.pfl);d.cueG.gain.value=d.pfl?1:0;if(d.pfl&&!SET.split)toast('🎧 Activa “Audífonos divididos” en Ajustes para pre-escuchar',2600);});
+  const pf=$('.pfl',ch);pf.addEventListener('click',()=>{d.pfl=!d.pfl;pf.classList.toggle('on',d.pfl);d.cueG.gain.value=d.pfl?1:0;if(d.pfl&&!SET.split&&!(window.ROUTE&&ROUTE.effective()==='flx4'))toast('🎧 Para pre-escuchar abre 🔊 Salida: elige la FLX4 con 4 canales o “Audífonos divididos”',3600);});
  });
  CTL.master=makeKnob($('[data-k=master]'),{min:0,max:1,value:0.85,def:0.85,onChange:v=>{MX.master=v;masterG.gain.value=v*1.1;}});
  CTL.hpmix=makeKnob($('[data-k=hpmix]'),{min:0,max:1,value:0.5,def:0.5,onChange:v=>{HP.mix=v;applySplit();}});
@@ -1188,6 +1189,7 @@ $('#startBtn').addEventListener('click',async()=>{
  try{await initAudio();}catch(e){btn.textContent='Tu navegador no soporta audio web';return;}
  $('#startOv').style.display='none';A.resize();B.resize();requestAnimationFrame(frame);
  if(!workletOK)console.log('Usando ScriptProcessor (modo compatibilidad)');
+ try{fetch('version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const e=document.getElementById('verTxt');if(e&&j&&j.v)e.textContent='DECKS · Escuela DJ — edición '+j.v+(window.process||/Electron/.test(navigator.userAgent)?' (app de escritorio)':'');}).catch(()=>{});}catch(e){}
  if(SET.hideDemos){toast('Listo. Carga tu música en cada deck (⏏ LOAD o agrega una carpeta).',3500);}
  else try{await loadDemo(A,'d2');await loadDemo(B,'d3');toast('Listo: “Valparaíso” en A y “Atacama” en B. Abre 🎓 Academia para empezar.',3500);}catch(e){}
 });

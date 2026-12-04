@@ -5,4 +5,5 @@ fs.rmSync(dst,{recursive:true,force:true});fs.mkdirSync(dst,{recursive:true});
 for(const f of ['index.html','pulse.js','pulse.css','route.js','keys.js','extras.css']){
   fs.copyFileSync(path.join(src,f),path.join(dst,f));
 }
+fs.copyFileSync(path.join(src,'..','..','version.json'),path.join(dst,'version.json'));
 console.log('app/ lista');
