@@ -1,0 +1,32 @@
+{
+  "name": "decks-escuela-dj",
+  "version": "1.0.0",
+  "description": "DECKS · Escuela DJ — app de escritorio (Mac) con MIDI y audio multicanal para la DDJ-FLX4",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "prepare-app": "node prepare.js",
+    "start": "node prepare.js && electron .",
+    "dist": "node prepare.js && electron-builder --mac dmg zip --arm64 --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "online.multiverso.decks",
+    "productName": "DECKS Escuela DJ",
+    "files": [
+      "main.js",
+      "app/**"
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "identity": null,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Para listar y elegir las salidas de audio (monitores y audífonos)."
+      }
+    },
+    "artifactName": "DECKS-Escuela-DJ-${version}-${arch}.${ext}"
+  }
+}

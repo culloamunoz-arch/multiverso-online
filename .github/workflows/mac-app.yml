@@ -1,0 +1,34 @@
+# Construye la app de escritorio para Mac (DECKS · Escuela DJ) y la publica en Releases.
+# Se lanza a mano: Actions → "App de Mac (DECKS)" → Run workflow.
+name: App de Mac (DECKS)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: juegos/dj/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="decks-mac-$(date +%Y%m%d-%H%M)"
+          gh release create "$TAG" dist/*.dmg dist/*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "DECKS · Escuela DJ para Mac ($TAG)" \
+            --notes "App de escritorio con MIDI (DDJ-FLX4) y audio de 4 canales. Sin firmar: la primera vez, clic derecho → Abrir. Mac con chip M1/M2/M3/M4: archivo arm64. Mac Intel: archivo x64."
