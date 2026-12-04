@@ -1054,7 +1054,7 @@ function rbApply(){
  if(RB.on){rbRender();setTimeout(rbSize,50);}
  [A,B].forEach(d=>{try{d.resize();}catch(e){}});
 }
-function rbSize(){const el=$('#rbBrowser');if(!el||!RB.on)return;const top=el.getBoundingClientRect().top+scrollY;el.style.height=Math.max(320,innerHeight-top-6)+'px';rbDrawRows();}
+function rbSize(){const el=$('#rbBrowser');if(!el||!RB.on)return;const top=el.getBoundingClientRect().top+scrollY;const mh=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rbh'))||320;el.style.height=Math.max(mh,innerHeight-top-6)+'px';rbDrawRows();}
 function rbFolders(){const cl=crateList();const root={c:{},n:0};
  for(const c of cl){const parts=c.lbl.split('/');let nd=root;let acc=c.k.slice(0,c.k.length-c.lbl.length);
   parts.forEach((p,i)=>{acc+=(i?'/':'')+p;nd.c[p]=nd.c[p]||{c:{},n:0,k:acc};nd=nd.c[p];nd.n+=c.n;});}
@@ -1133,7 +1133,10 @@ function rbMount(){
 let rbT=0;function rbTick(){if(!RB.on)return;const t=T();if(t-rbT>2){rbT=t;if(RB.node==='compat'||RB.node==='hist'){rbCompute();const c=$('#rbCount');if(c)c.textContent=RB.rows.length+' temas';}rbDrawRows();}}
 
 /* ---------- PIONEER DDJ-FLX4 (Web MIDI) ---------- */
-const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{}};
+const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{},map:LS.get('dj_midi_map',{}),learn:null};
+const MLEARN={smartA:'SMART CFX · canal 1',smartB:'SMART CFX · canal 2',typeA:'Tipo de CFX · canal 1',typeB:'Tipo de CFX · canal 2',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
+const mKey=(st,d1)=>{const ty=st&0xF0,ch=st&0x0F;return (ty===0x80?(0x90|ch):st).toString(16)+':'+((ty===0xB0&&d1<0x40)?(d1&0x1F):d1).toString(16);};
+const mUnmap=a=>{Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===a)MIDI.map[q]=undefined;});Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===undefined)Reflect.deleteProperty(MIDI.map,q);});};
 async function midiInit(manual){
  if(!navigator.requestMIDIAccess){MIDI.status='Safari (y los navegadores de iPhone/iPad) no permiten conectar controladoras MIDI. Abre esta misma página en Chrome o Edge en el computador. Mientras tanto puedes tocar con el teclado: botón ⌨.';midiUI();if(manual)toast(MIDI.status,5000);return;}
  try{MIDI.acc=await navigator.requestMIDIAccess({sysex:false});}
@@ -1163,17 +1166,27 @@ function midiTap(){const t=$('#tap');if(t)t.dispatchEvent(new PointerEvent('poin
 function midiTapAuto(){if(typeof TAPBPM!=='undefined')TAPBPM=0;const v=$('#tapv');if(v)v.textContent='AUTO';toast('BPM AUTO: los efectos siguen el BPM del tema.',1600);}
 function setShift(d,v){SHIFT[d.id]=v;const sh=$('.shift',d.el);if(sh)sh.classList.toggle('on',v);d.el.classList.toggle('shifted',v);}
 function jogTicks(d,t,mode){
- if(!d.loaded)return;const sr=d.sr;
- if(mode==='scratch'&&d.scratching){d.scrTarget+=t/720*SEC_PER_REV*sr;return;}
- if(mode==='search'){d.seek(d.posEst()+t*sr*0.04);return;}
- if(!d.playing){d.seek(d.posEst()+t/720*SEC_PER_REV*sr);return;}
- d.bend=clamp(t*0.012,-0.3,0.3);d.send({t:'bend',v:d.bend});ev((t>0?'nudgeP':'nudgeM')+d.id);
- clearTimeout(d._mb);d._mb=setTimeout(()=>{d.bend=0;d.send({t:'bend',v:0});},90);}
+ if(!d.loaded)return;const sr=d.sr,dS=t/720*SEC_PER_REV*sr;
+ if(mode==='scratch'&&d.scratching&&!d._scrubOwn){d.scrTarget+=dS;return;}
+ if(mode==='search'){d.scrub(dS*16);return;}   // SHIFT + jog: búsqueda rápida, se oye con el cambio de tono
+ if(!d.playing){d.scrub(dS);return;}            // en pausa: girar el plato se oye (scrub)
+ d.bend=clamp(t*0.03,-0.5,0.5);d.send({t:'bend',v:d.bend});ev((t>0?'nudgeP':'nudgeM')+d.id);
+ clearTimeout(d._mb);d._mb=setTimeout(()=>{d.bend=0;d.send({t:'bend',v:0});},120);}
 function onMidi(e){
  const [st,d1,d2=0]=e.data;const type=st&0xF0,ch=st&0x0F;let val=d2;if(type===0x80)val=0;
  MIDI.log.unshift([st.toString(16),d1.toString(16),d2]);if(MIDI.log.length>12)MIDI.log.length=12;const lg=$('#mdLog');if(lg)lg.textContent=MIDI.log.map(x=>x.join(' ')).join('\n');
  if(!ready())return;resumeCtx();
  const press=val>0;
+ // aprender un botón o perilla (SMART CFX, tipo de CFX, perilla CFX)
+ if(MIDI.learn){
+  const knobL=/^cfx/.test(MIDI.learn),ok=knobL?(type===0xB0&&d1<0x20):((type===0x90||type===0xB0)&&press);
+  if(ok){const k=mKey(st,d1);mUnmap(MIDI.learn);MIDI.map[k]=MIDI.learn;LS.set('dj_midi_map',MIDI.map);const nm=MLEARN[MIDI.learn];MIDI.learn=null;toast('✔ '+nm+' aprendido ('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
+  return;}
+ {const act=MIDI.map[mKey(st,d1)];
+  if(act){const d=/A$/.test(act)?A:B;
+   if(/^cfx/.test(act)){if(type===0xB0&&d1<0x20){const cv=clamp(val/127*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;const c=CTL[d.id];c&&c.filter&&c.filter.set(cen);}return;}
+   if(press){if(/^smart/.test(act))d.cfxSmart();else if(/^type/.test(act))d.cfxCycle();}
+   return;}}
  if(type===0x90||type===0x80){
   if(ch<=1){const d=ch?B:A;
    switch(d1){
@@ -1211,7 +1224,7 @@ function onMidi(e){
    const fsh=SHIFT.A||SHIFT.B;
    if(fsh&&(d1===0x4A||d1===0x66)){midiTapAuto();return;}
    if(fsh&&![0x63,0x64,0x47,0x43,0x10,0x11].includes(d1)){midiTap();return;}
-   if(d1===0x63){FX.sel=(FX.sel+1)%3;applyFx();}else if(d1===0x64){FX.sel=(FX.sel+2)%3;applyFx();}
+   if(d1===0x63){FX.sel=(FX.sel+1)%FXN.length;applyFx();}else if(d1===0x64){FX.sel=(FX.sel+FXN.length-1)%FXN.length;applyFx();}
    else if(d1===0x4A){FX.div=Math.max(0,FX.div-1);applyFx();}else if(d1===0x4B){FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();}
    else if(d1===0x47){FX.on=!FX.on;applyFx();if(FX.on)ev('fxOn');}else if(d1===0x43){FX.on=false;applyFx();}
    return;}
@@ -1231,6 +1244,7 @@ function onMidi(e){
    if(base===0x07){C.hi&&C.hi.set(cen);return;}
    if(base===0x0B){C.mid&&C.mid.set(cen);return;}
    if(base===0x0F){C.low&&C.low.set(cen);return;}
+   if(base===0x17){C.filter&&C.filter.set(cen);return;}
    return;}
   if(ch===6){
    if(d1===0x40){rbBrowse(val<64?val:val-128);return;}
@@ -1253,8 +1267,13 @@ function midiModal(){
  <h3>Últimas señales</h3><pre class="aiout" id="mdLog" style="font-size:12px;min-height:40px">${esc(MIDI.log.map(x=>x.join(' ')).join('\n'))||'Mueve un control de la FLX4…'}</pre>
  <p class="mut" style="font-size:12px">Este panel es solo de los <b>controles</b> (MIDI). El <b>sonido</b> (monitores y audífonos) se elige en <b>🔊 Salida de audio</b>: ahí puedes escoger la FLX4, repartir monitores 1-2 y audífonos 3-4 y hacer pruebas. Si el TEMPO va al revés (arriba más rápido), marca “Invertir TEMPO”.</p>
  <p class="mut" style="font-size:12px">¿Un botón no responde (por ejemplo SMART CFX o SMART FADER)? Con este panel abierto púlsalo y mira “Últimas señales”: ahí aparece el código exacto del botón, que sirve para añadirlo.</p>
+ <h3>Asignar SMART CFX y la perilla CFX</h3>
+ <p class="mut" style="font-size:12.5px;line-height:1.5">Pulsa <b>Aprender</b> y luego pulsa el botón (o gira la perilla) en la FLX4: DECKS memoriza ese mensaje. <b>SMART CFX</b> mezcla el filtro con el efecto de color elegido; el <b>tipo de CFX</b> cambia entre FILTRO, DUB ECO, SPACE, CRUSH y RUIDO.</p>
+ <div id="mdLearn">${Object.keys(MLEARN).map(k=>{const q=Object.keys(MIDI.map).find(x=>MIDI.map[x]===k);return `<div class="kbRow"><span>${MLEARN[k]} <small class="mut">${MIDI.learn===k?'— esperando… toca el control':(q?'('+q.replace(':',' ').toUpperCase()+')':'(sin asignar)')}</small></span><button class="btn" data-learn="${k}">${MIDI.learn===k?'Cancelar':'Aprender'}</button>${q?`<button class="kbx" data-unlearn="${k}" title="Quitar">✕</button>`:''}</div>`;}).join('')}</div>
  <div class="brow"><button class="btn acc" id="mdRoute">🔊 Abrir salida de audio</button></div></div>`;
- m.classList.add('open');$('#mdRoute').onclick=()=>{m.classList.remove('open');if(window.ROUTE)ROUTE.open();};$('#mdGo').onclick=()=>midiInit(true);$('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
+ m.classList.add('open');$('#mdRoute').onclick=()=>{m.classList.remove('open');if(window.ROUTE)ROUTE.open();};$('#mdGo').onclick=()=>midiInit(true);
+ $$('[data-learn]',m).forEach(b=>b.onclick=()=>{MIDI.learn=MIDI.learn===b.dataset.learn?null:b.dataset.learn;midiModal();});
+ $$('[data-unlearn]',m).forEach(b=>b.onclick=()=>{mUnmap(b.dataset.unlearn);LS.set('dj_midi_map',MIDI.map);midiModal();});$('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
 }
 
 /* ---------- AUTO MIX ---------- */
@@ -1429,5 +1448,5 @@ function mount(){
 }
 mount();
 ['keydown','keyup'].forEach(t=>document.addEventListener(t,e=>{if(/^(TEXTAREA|SELECT|INPUT)$/.test(e.target.tagName))e.stopImmediatePropagation();},true));
-window.PULSE={anJob,_MIDI:MIDI,refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
+window.PULSE={anJob,rbSize,_MIDI:MIDI,refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
 })();

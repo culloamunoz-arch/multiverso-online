@@ -76,7 +76,7 @@ function DK_BUILD(){
  add({id:'tap',grp:M,t:'TAP (medir el BPM a mano)',s:'TAP',def:'Backquote',el:'#tap',down(){const t=$('#tap');if(t)t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));}});
  const F='Efectos y volumen';
  add({id:'fxOn',grp:F,t:'BEAT FX encendido / apagado',s:'FX',def:'Minus',el:'#fxOn',down(){FX.on=!FX.on;applyFx();if(FX.on)ev('fxOn');}});
- add({id:'fxNext',grp:F,t:'BEAT FX: siguiente efecto (eco → reverb → flanger)',s:'FX►',def:'Equal',down(){FX.sel=(FX.sel+1)%3;applyFx();ev('fxSel');}});
+ add({id:'fxNext',grp:F,t:'BEAT FX: siguiente efecto (eco → reverb → flanger → delay → ping pong → …)',s:'FX►',def:'Equal',down(){FX.sel=(FX.sel+1)%FXN.length;applyFx();ev('fxSel');}});
  add({id:'fxTimeDn',grp:F,t:'BEAT FX: tiempo más corto',s:'FX −',def:'',down(){FX.div=Math.max(0,FX.div-1);applyFx();}});
  add({id:'fxTimeUp',grp:F,t:'BEAT FX: tiempo más largo',s:'FX +',def:'',down(){FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();}});
  add({id:'fxA',grp:F,t:'BEAT FX: aplicar al canal A (on/off)',s:'FX A',def:'',down(){FX.asg.A=!FX.asg.A;applyFx();}});
@@ -87,8 +87,8 @@ function DK_BUILD(){
  add({id:'masterDn',grp:F,t:'Volumen master −',s:'MASTER−',def:'',rep:true,down(){CTL.master.set(cl(MX.master-0.03,0,1));}});
  add({id:'hpVolUp',grp:F,t:'Volumen de audífonos +',s:'HP+',def:'',rep:true,down(){CTL.hpvol.set(cl(HP.vol+0.04,0,1));}});
  add({id:'hpVolDn',grp:F,t:'Volumen de audífonos −',s:'HP−',def:'',rep:true,down(){CTL.hpvol.set(cl(HP.vol-0.04,0,1));}});
- add({id:'hpMixUp',grp:F,t:'Mezcla de audífonos hacia el master',s:'HPMIX▶',def:'',rep:true,down(){CTL.hpmix.set(cl(HP.mix-0.05,0,1));}});
- add({id:'hpMixDn',grp:F,t:'Mezcla de audífonos hacia la pre-escucha',s:'HPMIX◀',def:'',rep:true,down(){CTL.hpmix.set(cl(HP.mix+0.05,0,1));}});
+ add({id:'hpMixUp',grp:F,t:'Mezcla de audífonos hacia el master',s:'HPMIX▶',def:'',rep:true,down(){CTL.hpmix.set(cl(HP.mix+0.05,0,1));}});
+ add({id:'hpMixDn',grp:F,t:'Mezcla de audífonos hacia la pre-escucha',s:'HPMIX◀',def:'',rep:true,down(){CTL.hpmix.set(cl(HP.mix-0.05,0,1));}});
 }
 /* teclas fijas (las maneja el navegador de música) */
 const FIXED=[['ArrowUp / ArrowDown','Subir / bajar en la lista de temas (vista Rekordbox)'],['Shift + ←','Cargar el tema marcado en el deck A'],['Shift + →','Cargar el tema marcado en el deck B']];
