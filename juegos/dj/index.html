@@ -986,7 +986,9 @@ registerProcessor('deck-core',DeckProc);`;
 function resumeCtx(){if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});}
 async function initAudio(){
  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
- ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+ {const AC=window.AudioContext||window.webkitAudioContext;let sid='';try{sid=JSON.parse(localStorage.getItem('dj_route_sink')||'""')||'';}catch(e){}
+  // Chromium fija los canales máximos al crear el contexto: si ya sabemos qué salida usabas (p. ej. la FLX4 con 4 canales), se abre directamente en ella
+  try{ctx=sid?new AC({latencyHint:'interactive',sinkId:sid}):new AC({latencyHint:'interactive'});}catch(e){ctx=new AC({latencyHint:'interactive'});}}
  resumeCtx();
  try{await loadWorklet();workletOK=true;}catch(e){workletOK=false;}
  masterG=ctx.createGain();masterG.gain.value=0.85*1.1;
