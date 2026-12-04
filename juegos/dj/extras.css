@@ -1,0 +1,70 @@
+/* ===== Salida de audio ===== */
+.rmDiag{display:flex;flex-direction:column;gap:6px}
+.rmD{display:flex;gap:10px;align-items:flex-start;background:#1d1e23;border:1px solid #2c2d34;border-radius:10px;padding:8px 10px;font-size:14px}
+.rmD.ok{border-left:3px solid var(--ok)}.rmD.warn{border-left:3px solid var(--warn)}.rmD.bad{border-left:3px solid var(--bad)}
+.rmD small{display:block;color:#aeb0b9;font-size:12.5px;line-height:1.4;margin-top:1px}
+.rmM{display:flex;gap:10px;align-items:flex-start;background:#1d1e23;border:1px solid #2c2d34;border-radius:10px;padding:10px;margin-bottom:6px;cursor:pointer}
+.rmM.on{border-color:var(--acc);background:#1b2410}
+.rmM input{margin-top:4px;accent-color:#b8ff3c}
+.rmM small{display:block;color:#aeb0b9;font-size:12.5px;line-height:1.4;margin-top:2px}
+.rmT{display:flex;gap:6px;align-items:center;margin-top:8px}
+.rmT b{width:92px;font-size:14px}
+.rmMeter{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 2px 98px;max-width:300px}
+.rmMeter i{display:block;height:8px;border-radius:4px;background:#0f1013;overflow:hidden}
+.rmMeter i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#22d36b,#ffd23f 75%,#ff3b4b)}
+#mRoute select.in,#mKeys select{font-size:14px;padding:8px}
+
+/* ===== Teclado ===== */
+kbd{display:inline-block;min-width:22px;padding:1px 6px;margin:0 1px;border:1px solid #4a4b53;border-bottom-width:2px;border-radius:5px;background:#26272d;color:#fff;font:600 12px 'JetBrains Mono',monospace;text-align:center}
+kbd.no{color:var(--mut);border-style:dashed;font-weight:400}
+.kbG ol{padding-left:20px}.kbG li{margin-bottom:8px;font-size:14px;line-height:1.7}
+.kbG h4{margin:14px 0 6px;color:var(--acc)}
+.kbFixed div{display:flex;gap:10px;align-items:center;margin-bottom:4px;font-size:13.5px}
+.kbRow{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #26272d;font-size:13.5px}
+.kbRow>span{flex:1;min-width:0}
+.kbk{min-width:92px;padding:6px 8px;border-radius:8px;border:1px solid #3a3b42;background:#202126;font:600 12.5px 'JetBrains Mono',monospace;color:#fff}
+.kbk.cap{border-color:var(--acc);color:var(--acc);animation:hnag 1s ease-in-out infinite alternate}
+.kbx{width:28px;height:28px;border-radius:7px;border:1px solid #35363d;background:#1a1b1f;color:var(--mut)}
+.kbx:disabled{opacity:.3}
+.kmap{display:flex;flex-direction:column;gap:5px;align-items:center;overflow-x:auto;padding:4px 0 10px}
+.krow{display:flex;gap:5px}
+.krow.r2{margin-left:22px}.krow.r3{margin-left:44px}.krow.r4{margin-left:70px}.krow.r5{margin-top:6px}
+.kcap{width:54px;height:54px;flex:none;border-radius:9px;border:1px solid #3a3b42;background:#1a1b20;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:3px 2px;position:relative;overflow:hidden;color:#cfd2da}
+.kcap em{font-style:normal;font:700 13px 'JetBrains Mono',monospace;line-height:1.1}
+.kcap span{font-size:9.5px;line-height:1.1;margin-top:2px;text-align:center;color:inherit;word-break:break-word}
+.kcap i{font-style:normal;font-size:8.5px;position:absolute;bottom:2px;left:0;right:0;text-align:center;color:var(--warn)}
+.kcap.dA{background:#3a2210;border-color:var(--A);color:#ffd2ad}.kcap.dB{background:#0f2a3a;border-color:var(--B);color:#b8e6ff}.kcap.dm{background:#262730;border-color:#6a6b78}
+.kcap.fx{opacity:.7}.kcap.sel{outline:2px solid var(--acc);outline-offset:1px}
+.dotA{color:var(--A);font-weight:700}.dotB{color:var(--B);font-weight:700}
+.kbPanel{background:#1d1e23;border:1px solid #2c2d34;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.kbPanel label{display:flex;gap:10px;align-items:center;font-size:13.5px}.kbPanel label select{flex:1}
+/* etiquetas de teclas sobre los botones */
+body.kbhint button[data-kb]{position:relative}
+body.kbhint [data-kb]::before{content:attr(data-kb);position:absolute;top:1px;left:2px;z-index:3;font:700 9px 'JetBrains Mono',monospace;line-height:1;padding:1px 3px;border-radius:3px;background:#ffcc33;color:#111;pointer-events:none}
+body.kbhint .fader[data-kb]::before{top:-2px;left:50%;transform:translateX(-50%)}
+.kbhit{filter:brightness(1.6)}
+
+/* ===== Vista Rekordbox: mezclador completo, igual que en Clásica ===== */
+body.rb #mixer{width:310px}
+body.rb:not(.mx-compact):not(.mx-hidden) .chf{height:136px}
+body.rb:not(.mx-compact):not(.mx-hidden) .mc{padding-top:8px;gap:6px}
+body.rb:not(.mx-compact):not(.mx-hidden) .knobs{gap:5px}
+body.rb:not(.mx-compact):not(.mx-hidden) .fxs{margin-bottom:6px}
+body.rb #stage{align-items:start}
+body.rb #rbBrowser{min-height:280px}
+@media (max-width:1300px){body.rb #mixer{width:280px}}
+/* RB: mezclador completo más bajo para que la lista de temas quede a la vista */
+body.rb:not(.mx-compact):not(.mx-hidden) #mixer{padding:7px 10px}
+body.rb:not(.mx-compact):not(.mx-hidden) .chf{height:92px}
+body.rb:not(.mx-compact):not(.mx-hidden) .knobs{gap:5px}
+body.rb:not(.mx-compact):not(.mx-hidden) .knob .dial{width:32px;height:32px}
+body.rb:not(.mx-compact):not(.mx-hidden) .knob span{font-size:8px}
+body.rb:not(.mx-compact):not(.mx-hidden) .mc .vu{height:70px}
+body.rb:not(.mx-compact):not(.mx-hidden) .mc{gap:4px;padding-top:4px}
+body.rb:not(.mx-compact):not(.mx-hidden) .mc .knob .dial{width:30px;height:30px}
+body.rb:not(.mx-compact):not(.mx-hidden) .mbtn{padding:5px 0}
+body.rb:not(.mx-compact):not(.mx-hidden) .pfl{height:22px}
+body.rb:not(.mx-compact):not(.mx-hidden) .xf{margin-top:4px}
+body.rb:not(.mx-compact):not(.mx-hidden) .fxb{padding:6px 0}
+body.rb:not(.mx-compact):not(.mx-hidden) .fxs{padding:5px;margin-bottom:5px}
+body.rb:not(.mx-compact):not(.mx-hidden) .fxh{margin-bottom:3px}
