@@ -61,7 +61,8 @@ function init(){
 }
 function canFlx4(){try{return ctx.destination.maxChannelCount>=4;}catch(e){return false;}}
 function effective(){
- const m=R.mode==='flx4'?'flx4':((typeof SET!=='undefined'&&SET.split)?'split':'stereo');
+ // Si la salida tiene 4 canales y no elegiste otro modo a mano, usar 4 canales solo (monitores 1-2, audífonos 3-4)
+ const m=(R.mode==='flx4'||(R.mode==null&&canFlx4()))?'flx4':((typeof SET!=='undefined'&&SET.split)?'split':'stereo');
  return(m==='flx4'&&!canFlx4())?'stereo':m;
 }
 function setDest(n){
