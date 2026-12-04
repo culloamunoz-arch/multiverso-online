@@ -1135,7 +1135,7 @@ let rbT=0;function rbTick(){if(!RB.on)return;const t=T();if(t-rbT>2){rbT=t;if(RB
 /* ---------- PIONEER DDJ-FLX4 (Web MIDI) ---------- */
 const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{}};
 async function midiInit(manual){
- if(!navigator.requestMIDIAccess){MIDI.status='Este navegador no permite controladoras MIDI. Usa Chrome o Edge en el computador.';midiUI();return;}
+ if(!navigator.requestMIDIAccess){MIDI.status='Safari (y los navegadores de iPhone/iPad) no permiten conectar controladoras MIDI. Abre esta misma página en Chrome o Edge en el computador. Mientras tanto puedes tocar con el teclado: botón ⌨.';midiUI();if(manual)toast(MIDI.status,5000);return;}
  try{MIDI.acc=await navigator.requestMIDIAccess({sysex:false});}
  catch(e){MIDI.status=window.self!==window.top?'Aquí no se puede usar la controladora (la página está dentro de claude.ai). Usa el instalador para Windows, el sitio o el archivo HTML.':'No diste permiso para usar dispositivos MIDI.';midiUI();if(manual)toast(MIDI.status,3500);return;}
  MIDI.acc.onstatechange=midiBind;midiBind();
