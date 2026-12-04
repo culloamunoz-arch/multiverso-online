@@ -363,6 +363,7 @@ const JUMPSZ=[-1,-2,-4,-8,1,2,4,8];
 const SAMPCOL=['#ff5a5a','#ffb347','#ffd23f','#7be0ff','#ff6ad5','#a98bff','#4dffb8','#c8ff3c'];
 const SAMPN=['BOMBO','CAJA','CLAP','HAT','BOCINA','SIRENA','LÁSER','SUBIDA'];
 const PADM={hot:['HOT CUE','KEYBOARD'],padfx:['PAD FX','PAD FX 2'],jump:['BEAT JUMP','BEAT LOOP'],samp:['SAMPLER','KEY SHIFT']};
+const CFXN=['FILTRO','DUB ECO','SPACE','CRUSH','RUIDO'];
 const PFXN=['ROLL 1/4','ROLL 1/2','ROLL 1','ROLL 2','ECO','REVERB','FLANGER','FILTRO'];
 let SHIFT={A:false,B:false};
 const CTL={A:{},B:{}};
@@ -529,13 +530,14 @@ function makeFader(el,{vertical=true,min=0,max=1,value=0,def=0,onChange,invert=f
  const cap=$('.cap',el);let v=value,sp=0,sv=0,lastTap=0;
  const capS=()=>vertical?cap.offsetHeight:cap.offsetWidth;
  const len=()=>Math.max(1,(vertical?el.clientHeight:el.clientWidth)-capS());
+ const zf=()=>{const L=vertical?el.offsetHeight:el.offsetWidth;if(!L)return 1;const r=el.getBoundingClientRect();return((vertical?r.height:r.width)/L)||1;}; // factor de zoom CSS
  const frac=()=>{let f=(v-min)/(max-min);return invert?1-f:f;};
  const place=()=>{const f=frac();if(vertical)cap.style.top=((1-f)*len())+'px';else cap.style.left=(f*len())+'px';};
  const set=(nv,emit=true)=>{v=clamp(nv,min,max);place();if(emit&&onChange)onChange(v);};
- const valAt=e=>{const r=el.getBoundingClientRect();let f=vertical?1-(e.clientY-r.top-capS()/2)/len():(e.clientX-r.left-capS()/2)/len();f=clamp(f,0,1);if(invert)f=1-f;return min+f*(max-min);};
+ const valAt=e=>{const r=el.getBoundingClientRect(),z=zf();let f=vertical?1-((e.clientY-r.top)/z-capS()/2)/len():((e.clientX-r.left)/z-capS()/2)/len();f=clamp(f,0,1);if(invert)f=1-f;return min+f*(max-min);};
  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);resumeCtx();const now=Date.now();if(now-lastTap<320){set(def);lastTap=0;}else lastTap=now;
   if(jump&&e.target!==cap)set(valAt(e));sp=vertical?e.clientY:e.clientX;sv=v;});
- el.addEventListener('pointermove',e=>{if(!el.hasPointerCapture(e.pointerId))return;const p=vertical?e.clientY:e.clientX;let d=(vertical?(sp-p):(p-sp))/len()*(max-min)*sens*(e.shiftKey?0.2:1);if(invert)d=-d;set(sv+d);});
+ el.addEventListener('pointermove',e=>{if(!el.hasPointerCapture(e.pointerId))return;const p=vertical?e.clientY:e.clientX;let d=(vertical?(sp-p):(p-sp))/zf()/len()*(max-min)*sens*(e.shiftKey?0.2:1);if(invert)d=-d;set(sv+d);});
  if(window.ResizeObserver)new ResizeObserver(place).observe(el);
  set(value,false);setTimeout(place,50);return{get:()=>v,set};
 }
@@ -572,11 +574,35 @@ class Deck{
   this.an=ctx.createAnalyser();this.an.fftSize=1024;this.anBuf=new Float32Array(1024);
   this.fader=ctx.createGain();this.xg=ctx.createGain();this.cueG=ctx.createGain();this.cueG.gain.value=0;
   this.node.connect(this.trim);this.trim.connect(this.eqL);this.eqL.connect(this.eqM);this.eqM.connect(this.eqH);this.eqH.connect(this.filt);
-  this.filt.connect(this.an);this.filt.connect(this.fader);this.fader.connect(this.xg);this.xg.connect(masterG);
+  this.filt.connect(this.an);this.filt.connect(this.fader);this.fader.connect(this.xg);
+  this.fxD=ctx.createGain();this.xg.connect(this.fxD);this.fxD.connect(masterG); // fxD: los efectos TRANS y ROLL cortan el original por aquí
+  // Color FX por canal (DUB ECO, SPACE, CRUSH, RUIDO) en paralelo al filtro
+  this.cfx={type:0,smart:false,v:0};
+  {const c=ctx,sum=c.createGain(),send=c.createGain();sum.connect(this.fader);this.filt.connect(send);
+   const ed=c.createDelay(2);ed.delayTime.value=0.375;const efb=c.createGain();efb.gain.value=0.55;const elp=bq('lowpass',2600),eg=c.createGain();eg.gain.value=0;
+   send.connect(ed);ed.connect(elp);elp.connect(efb);efb.connect(ed);elp.connect(eg);eg.connect(sum);
+   const cv=c.createConvolver();cv.buffer=makeImpulse(1.8,2.6);const sg=c.createGain();sg.gain.value=0;send.connect(cv);cv.connect(sg);sg.connect(sum);
+   const sh=c.createWaveShaper(),cur=new Float32Array(2049);for(let i=0;i<2049;i++){cur[i]=Math.round((i/1024-1)*48)/48;}sh.curve=cur;const cl=bq('lowpass',6500),cg=c.createGain();cg.gain.value=0;send.connect(sh);sh.connect(cl);cl.connect(cg);cg.connect(sum);
+   const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+   const ns=c.createBufferSource();ns.buffer=nb;ns.loop=true;const nf=bq('highpass',1200),ng=c.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(sum);ns.start();
+   this.cfxN={ed,eg,sg,cg,nf,ng};}
   this.fxS=ctx.createGain();this.fxS.gain.value=0;this.xg.connect(this.fxS);this.fxS.connect(fxIn);this.filt.connect(this.cueG);this.cueG.connect(cueBus);
   this.send({t:'tempo',v:this.tempo()});
  }
- setFilter(v){const f=this.filt,t=ctx.currentTime;if(Math.abs(v)<0.03){f.type='lowpass';f.frequency.setTargetAtTime(22000,t,0.01);f.Q.value=0;}else if(v<0){f.type='lowpass';f.frequency.setTargetAtTime(20000*Math.pow(0.012,-v),t,0.01);f.Q.value=5;}else{f.type='highpass';f.frequency.setTargetAtTime(20*Math.pow(260,v),t,0.01);f.Q.value=5;}}
+ setFilter(v){this.cfx.v=v;const f=this.filt,t=ctx.currentTime,cx=this.cfx,ty=cx.type,N=this.cfxN,a=Math.abs(v);
+  if((ty!==0&&!cx.smart)||a<0.03){f.type='lowpass';f.frequency.setTargetAtTime(22000,t,0.01);f.Q.value=0;}else if(v<0){f.type='lowpass';f.frequency.setTargetAtTime(20000*Math.pow(0.012,-v),t,0.01);f.Q.value=5;}else{f.type='highpass';f.frequency.setTargetAtTime(20*Math.pow(260,v),t,0.01);f.Q.value=5;}
+  const on=(ty!==0&&a>=0.03)?a:0;
+  N.eg.gain.setTargetAtTime(ty===1?on*0.95:0,t,0.02);N.sg.gain.setTargetAtTime(ty===2?on*1.1:0,t,0.02);N.cg.gain.setTargetAtTime(ty===3?on*0.9:0,t,0.02);N.ng.gain.setTargetAtTime(ty===4?on*0.3:0,t,0.02);
+  N.nf.type=v<0?'lowpass':'highpass';N.nf.frequency.setTargetAtTime(v<0?800:3000,t,0.02);
+  if(ty===1){const bl=this.bpm?60/this.effBpm():0.5;N.ed.delayTime.setTargetAtTime(clamp(bl*0.75,0.05,1.9),t,0.05);}}
+ scrub(delta){ // gira el plato de forma audible (búsqueda / pitch al girar desde la base, también con el deck en pausa)
+  if(!this.loaded)return;
+  if(!this.scratching){this.scratching=true;this._scrubOwn=true;this.scrTarget=this.posEst();this.send({t:'scr',on:true,r:0});}
+  this.scrTarget=clamp(this.scrTarget+delta,0,this.len-4);
+  clearTimeout(this._st);this._st=setTimeout(()=>{if(this._scrubOwn&&!this.touching){this._scrubOwn=false;this.scratching=false;this.send({t:'scr',on:false});}},140);}
+ cfxCycle(){const cx=this.cfx;cx.type=(cx.type+1)%CFXN.length;this.setFilter(cx.v);this.cfxUi();ev('cfxType'+this.id);}
+ cfxSmart(){const cx=this.cfx;cx.smart=!cx.smart;this.setFilter(cx.v);this.cfxUi();ev('cfxSmart'+this.id);toast(`CFX ${this.id}: SMART ${cx.smart?'activado (filtro + efecto)':'apagado'}`,1400);}
+ cfxUi(){const ch=$(`.ch[data-id=${this.id}]`);if(!ch)return;const t=$('.cfxt',ch),m=$('.cfxs',ch);if(t){t.textContent=CFXN[this.cfx.type];t.classList.toggle('on',this.cfx.type>0);}if(m)m.classList.toggle('on',this.cfx.smart);}
  async loadBuffer(buf,meta){
   this.playing=false;this.send({t:'play',v:false,hard:true});
   this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=false;this.bpm=0;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=[null,null,null,null,null,null,null,null];this.cuePrev=false;
@@ -690,11 +716,11 @@ class Deck{
    if(SHIFT[id]){this.searchTouch=true;}else this.searchTouch=false;
    if(this.mode==='vinyl'&&!this.ringTouch&&!this.searchTouch){this.scratching=true;this.scrTarget=this.posEst();this.send({t:'scr',on:true,r:0});}});
   c.addEventListener('pointermove',e=>{if(!this.touching)return;const a=ang(e);let da=a-this.lastA;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;this.lastA=a;const now=performance.now(),dt=Math.max(1,now-this.lastMT);this.lastMT=now;
-   if(this.searchTouch){this.seek(this.posEst()+da/(2*Math.PI)*SEC_PER_REV*this.sr*16);return;}
+   if(this.searchTouch){this.scrub(da/(2*Math.PI)*SEC_PER_REV*this.sr*16);return;}
    if(this.mode==='vinyl'&&!this.ringTouch){this.scrTarget+=da/(2*Math.PI)*SEC_PER_REV*this.sr;const dir=Math.sign(da);
     if(dir!==0){if(dir===this.lastDir)this.dirTravel+=Math.abs(da);else{if(this.lastDir!==0&&this.dirTravel>0.12)ev('rev');this.lastDir=dir;this.dirTravel=Math.abs(da);}}}
    else{if(this.playing){this.bend=clamp(da/(dt/1000)*0.02,-0.3,0.3);this.send({t:'bend',v:this.bend});if(Math.abs(this.bend)>0.01)ev((this.bend>0?'nudgeP':'nudgeM')+id);}
-    else this.seek(this.posEst()+da/(2*Math.PI)*SEC_PER_REV*this.sr);}});
+    else this.scrub(da/(2*Math.PI)*SEC_PER_REV*this.sr);}});
   const up=()=>{if(!this.touching)return;this.touching=false;if(this.scratching){this.scratching=false;this.send({t:'scr',on:false});}if(this.mode==='jog'||this.ringTouch){this.bend=0;this.send({t:'bend',v:0});}};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   if(window.ResizeObserver)new ResizeObserver(()=>this.resize()).observe(c);
@@ -821,13 +847,14 @@ function deckHTML(id){return `
 /* ================= MIXER ================= */
 const MX={A:{},B:{},xf:0,curve:'smooth',master:0.85};
 const knob=(k,l)=>`<div class="knob" data-k="${k}"><div class="dial"><i></i></div><span>${l}</span></div>`;
-function chHTML(id){return `<div class="ch" data-id="${id}"><div class="chl">CH ${id==='A'?1:2} · ${id}</div><div class="knobs">${knob('gain','TRIM')}${knob('hi','HI')}${knob('mid','MID')}${knob('low','LOW')}${knob('filter','CFX')}<button class="pfl" aria-label="Pre-escucha">🎧 CUE</button></div>
+function chHTML(id){return `<div class="ch" data-id="${id}"><div class="chl">CH ${id==='A'?1:2} · ${id}</div><div class="knobs">${knob('gain','TRIM')}${knob('hi','HI')}${knob('mid','MID')}${knob('low','LOW')}${knob('filter','CFX')}<div class="cfxr"><button class="cfxt" aria-label="Tipo de efecto de color" title="Tipo de CFX">FILTRO</button><button class="cfxs" aria-label="Smart CFX" title="SMART CFX: filtro + efecto a la vez">SMART</button></div><button class="pfl" aria-label="Pre-escucha">🎧 CUE</button></div>
 <div class="chf"><div class="vu"><div class="fill"></div></div><div class="fader v chfader"><div class="track"></div><div class="cap"></div></div></div></div>`}
-const FXN=['ECO','REVERB','FLANGER'],FXDIV=[0.25,0.5,1,2],FXDL=['1/4','1/2','1','2'];
-const FX={sel:0,div:1,on:false,asg:{A:true,B:true},lvl:0.5};
+const FXN=['ECO','REVERB','FLANGER','DELAY','PING PONG','SPIRAL','SHIMMER','PHASER','FILTRO','TRANS','ROLL'],FXDIV=[0.125,0.25,0.5,0.75,1,2,4],FXDL=['1/8','1/4','1/2','3/4','1','2','4'];
+const FX={sel:0,div:2,on:false,asg:{A:true,B:true},lvl:0.5};
 function buildMixer(){
  $('#mixer').innerHTML=`<div class="fxs"><div class="fxh">BEAT FX</div>
-  <div class="fxrow">${FXN.map((n,i)=>`<button class="fxb" data-fx="${i}">${n}</button>`).join('')}</div>
+  <div class="fxrow"><button class="fxb" id="fxPrev" aria-label="Efecto anterior">◁</button><button class="fxb fxname" id="fxName" title="Elegir efecto">ECO ▾</button><button class="fxb" id="fxNext" aria-label="Efecto siguiente">▷</button></div>
+  <div class="fxgrid" id="fxGrid">${FXN.map((n,i)=>`<button class="fxb" data-fx="${i}">${n}</button>`).join('')}</div>
   <div class="fxrow"><button class="fxb" id="fxBm">◁ BEAT</button><button class="fxb" id="fxTime">⏱ 1/2</button><button class="fxb" id="fxBp">BEAT ▷</button></div>
   <div class="fxrow"><button class="fxb asg" data-a="A">CH 1</button><button class="fxb asg" data-a="B">CH 2</button>${knob('fxlvl','LEVEL/DEPTH')}<button class="fxb fxon" id="fxOn">ON/OFF</button></div></div>
  <div class="mx">${chHTML('A')}<div class="mc">${knob('master','MASTER')}<div class="vu" id="mvu"><div class="fill"></div></div>${knob('hpmix','HP MIX')}${knob('hpvol','HP VOL')}<button class="mbtn" id="tap">TAP</button><span id="tapv">-- BPM</span><button class="mbtn" id="curve">SUAVE</button></div>${chHTML('B')}</div>
@@ -839,6 +866,7 @@ function buildMixer(){
   mk('hi',v=>{d.eqH.gain.value=eqdB(v);});
   mk('mid',v=>{d.eqM.gain.value=eqdB(v);});
   mk('low',v=>{d.eqL.gain.value=eqdB(v);if(v<-0.85)ev('lowKill'+id);});
+  $('.cfxt',ch).addEventListener('click',()=>d.cfxCycle());$('.cfxs',ch).addEventListener('click',()=>d.cfxSmart());
   mk('filter',v=>{d.setFilter(v);if(v<-0.5)ev('filtL'+id);if(v>0.5)ev('filtR'+id);});
   MX[id].fader=0.85;CTL[id].fader=makeFader($('.chfader',ch),{min:0,max:1,value:0.85,def:0.85,onChange:v=>{MX[id].fader=v;d.fader.gain.value=Math.pow(v,1.6);}});
   d.fader.gain.value=Math.pow(0.85,1.6);
@@ -848,7 +876,10 @@ function buildMixer(){
  CTL.hpmix=makeKnob($('[data-k=hpmix]'),{min:0,max:1,value:0.5,def:0.5,onChange:v=>{HP.mix=v;applySplit();}});
  CTL.hpvol=makeKnob($('[data-k=hpvol]'),{min:0,max:1,value:0.7,def:0.7,onChange:v=>{HP.vol=v;applySplit();}});
  CTL.fxlvl=makeKnob($('[data-k=fxlvl]'),{min:0,max:1,value:FX.lvl,def:0.5,onChange:v=>{FX.lvl=v;applyFx();ev('fxLvl');}});
- $$('.fxb[data-fx]').forEach(b=>b.addEventListener('click',()=>{FX.sel=+b.dataset.fx;applyFx();ev('fxSel');}));
+ $$('.fxb[data-fx]').forEach(b=>b.addEventListener('click',()=>{FX.sel=+b.dataset.fx;$('#fxGrid').classList.remove('open');applyFx();ev('fxSel');}));
+ $('#fxName').addEventListener('click',()=>$('#fxGrid').classList.toggle('open'));
+ $('#fxPrev').addEventListener('click',()=>{FX.sel=(FX.sel+FXN.length-1)%FXN.length;applyFx();ev('fxSel');});
+ $('#fxNext').addEventListener('click',()=>{FX.sel=(FX.sel+1)%FXN.length;applyFx();ev('fxSel');});
  $('#fxTime').addEventListener('click',()=>{FX.div=(FX.div+1)%FXDIV.length;applyFx();});
  $('#fxBm').addEventListener('click',()=>{FX.div=Math.max(0,FX.div-1);applyFx();});$('#fxBp').addEventListener('click',()=>{FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();});
  $$('.asg').forEach(b=>b.addEventListener('click',()=>{FX.asg[b.dataset.a]=!FX.asg[b.dataset.a];applyFx();}));
@@ -860,35 +891,58 @@ function buildMixer(){
  applyXF();applyFx();
 }
 /* ---- Beat FX (send bus) ---- */
-let fxIn,fxOut,fxBr=[],fxDelay,fxFb,flDelay,flLfoG;
+let fxIn,fxOut,fxBank=[];
 const HP={mix:0.5,vol:0.7};
 function makeImpulse(sec=2.2,dec=3){const n=Math.floor(ctx.sampleRate*sec),b=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,dec);}return b;}
 function initFx(){
- fxIn=ctx.createGain();fxOut=ctx.createGain();fxOut.gain.value=0.5;fxOut.connect(masterG);
- // echo
- fxDelay=ctx.createDelay(3);fxDelay.delayTime.value=0.5;fxFb=ctx.createGain();fxFb.gain.value=0.5;const eg=ctx.createGain();
- fxIn.connect(fxDelay);fxDelay.connect(fxFb);fxFb.connect(fxDelay);fxDelay.connect(eg);eg.connect(fxOut);
- // reverb
- const cv=ctx.createConvolver();cv.buffer=makeImpulse();const rg=ctx.createGain();fxIn.connect(cv);cv.connect(rg);rg.connect(fxOut);
- // flanger
- flDelay=ctx.createDelay(0.05);flDelay.delayTime.value=0.004;const lfo=ctx.createOscillator();lfo.frequency.value=0.35;flLfoG=ctx.createGain();flLfoG.gain.value=0.003;lfo.connect(flLfoG);flLfoG.connect(flDelay.delayTime);lfo.start();
- const ffb=ctx.createGain();ffb.gain.value=0.6;const fg=ctx.createGain();fxIn.connect(flDelay);flDelay.connect(ffb);ffb.connect(flDelay);flDelay.connect(fg);fg.connect(fxOut);
- fxBr=[eg,rg,fg];
+ const c=ctx;fxIn=c.createGain();fxOut=c.createGain();fxOut.gain.value=0.5;fxOut.connect(masterG);fxBank=[];
+ const bq=(type,f,q)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;return b;};
+ const del=m=>c.createDelay(m||4),G=v=>{const g=c.createGain();g.gain.value=v;return g;};
+ const tc=(p,t)=>p.setTargetAtTime(t,c.currentTime,0.05);
+ const lfo=(type,f)=>{const o=c.createOscillator();o.type=type;o.frequency.value=f;o.start();return o;};
+ const conv=(sec,dec)=>{const v=c.createConvolver();v.buffer=makeImpulse(sec,dec);return v;};
+ const add=build=>{const g=G(0);g.connect(fxOut);const o=build(g)||{};o.g=g;fxBank.push(o);};
+ const dry=(on,g)=>[A,B].forEach(d=>d.fxD.gain.setTargetAtTime(on&&FX.asg[d.id]?g:1,c.currentTime,0.01));
+ // 0 ECO: eco con repeticiones que se oscurecen
+ add(g=>{const d=del(),fb=G(0.5),lp=bq('lowpass',4800);fxIn.connect(d);d.connect(lp);lp.connect(fb);fb.connect(d);lp.connect(g);return{time:t=>tc(d.delayTime,t)};});
+ // 1 REVERB
+ add(g=>{fxIn.connect(conv(2.2,3)).connect(g);});
+ // 2 FLANGER
+ add(g=>{const d=del(0.05);d.delayTime.value=0.004;const l=lfo('sine',0.35),lg=G(0.003),fb=G(0.6);l.connect(lg);lg.connect(d.delayTime);fxIn.connect(d);d.connect(fb);fb.connect(d);d.connect(g);return{time:t=>{l.frequency.value=clamp(1/(t*8),0.1,3);}};});
+ // 3 DELAY: repeticiones limpias
+ add(g=>{const d=del(),fb=G(0.3);fxIn.connect(d);d.connect(fb);fb.connect(d);d.connect(g);return{time:t=>tc(d.delayTime,t)};});
+ // 4 PING PONG: rebota entre izquierda y derecha
+ add(g=>{const l=del(),r=del(),f1=G(0.55),f2=G(0.55),m=c.createChannelMerger(2);fxIn.connect(l);l.connect(f1);f1.connect(r);r.connect(f2);f2.connect(l);l.connect(m,0,0);r.connect(m,0,1);m.connect(g);return{time:t=>{tc(l.delayTime,t);tc(r.delayTime,t);}};});
+ // 5 SPIRAL: eco agudo que se disuelve en reverb, con vaivén
+ add(g=>{const hp=bq('highpass',650),d=del(),fb=G(0.62),l=lfo('sine',0.4),lg=G(0.003),cv=conv(1.6,3);l.connect(lg);lg.connect(d.delayTime);fxIn.connect(hp);hp.connect(d);d.connect(fb);fb.connect(d);d.connect(cv);cv.connect(g);d.connect(G(0.5)).connect(g);return{time:t=>tc(d.delayTime,t*0.75)};});
+ // 6 SHIMMER: reverb larga y brillante
+ add(g=>{const hp=bq('highpass',1800),sh=bq('highshelf',5000);sh.gain.value=6;fxIn.connect(hp);hp.connect(conv(3.2,2.2)).connect(sh);sh.connect(g);});
+ // 7 PHASER: 6 etapas que barren
+ add(g=>{const l=lfo('sine',0.4),lg=G(1100);l.connect(lg);let prev=fxIn;for(let i=0;i<6;i++){const ap=bq('allpass',1300,0.8);lg.connect(ap.frequency);prev.connect(ap);prev=ap;}prev.connect(g);return{time:t=>{l.frequency.value=clamp(1/(t*16),0.05,2);}};});
+ // 8 FILTRO: barrido resonante
+ add(g=>{const bp=bq('bandpass',900,5),l=lfo('sine',0.5),lg=G(700);l.connect(lg);lg.connect(bp.frequency);fxIn.connect(bp);bp.connect(G(3)).connect(g);return{time:t=>{l.frequency.value=clamp(1/(t*4),0.1,6);}};});
+ // 9 TRANS: corta el sonido al ritmo (puerta)
+ add(g=>{const l=lfo('square',2),amp=G(0.5),con=c.createConstantSource();con.offset.value=0.5;con.start();l.connect(amp);
+  return{time:t=>{l.frequency.value=clamp(1/(2*t),0.5,16);},on:a=>[A,B].forEach(d=>{try{amp.disconnect(d.fxD.gain);con.disconnect(d.fxD.gain);}catch(e){}d.fxD.gain.cancelScheduledValues(0);d.fxD.gain.value=1;if(a&&FX.asg[d.id]){d.fxD.gain.value=0;amp.connect(d.fxD.gain);con.connect(d.fxD.gain);}})};});
+ // 10 ROLL: captura un trozo y lo repite mientras está activo
+ add(g=>{const inG=G(0),d=del(),fb=G(0);let tt=0.25;fxIn.connect(inG);inG.connect(d);d.connect(fb);fb.connect(d);d.connect(g);
+  return{time:t=>{tt=t;d.delayTime.value=t;},on:a=>{const n=c.currentTime;inG.gain.cancelScheduledValues(n);if(a){fb.gain.setTargetAtTime(0.985,n,0.005);inG.gain.setValueAtTime(1,n);inG.gain.setValueAtTime(0,n+tt+0.02);dry(true,0);}else{inG.gain.setValueAtTime(0,n);fb.gain.setTargetAtTime(0,n,0.03);dry(false,1);}}};});
 }
 function applyFx(){
  if(!fxIn)return;
- fxBr.forEach((g,i)=>g.gain.value=i===FX.sel?1:0);
+ fxBank.forEach((o,i)=>o.g.gain.value=i===FX.sel?1:0);
  fxOut.gain.value=FX.lvl*1.2;
  [A,B].forEach(d=>d.fxS.gain.value=(FX.on&&FX.asg[d.id])?1:0);
+ fxTime();
+ // TRANS y ROLL cortan el sonido original: avisarles cuando se activan, se apagan o cambian de canal
+ fxBank.forEach((o,i)=>{const a=FX.on&&FX.sel===i,sig=(a?1:0)+''+(FX.asg.A?1:0)+(FX.asg.B?1:0);if(o._sig!==sig){o._sig=sig;if(o.on)o.on(a);}});
  $$('.fxb[data-fx]').forEach(b=>b.classList.toggle('on',+b.dataset.fx===FX.sel));
  $$('.asg').forEach(b=>b.classList.toggle('on',!!FX.asg[b.dataset.a]));
- $('#fxOn').classList.toggle('on',FX.on);$('#fxTime').textContent='⏱ '+FXDL[FX.div];
- fxTime();
+ $('#fxOn').classList.toggle('on',FX.on);$('#fxTime').textContent='⏱ '+FXDL[FX.div];$('#fxName').textContent=FXN[FX.sel]+' ▾';
 }
 function fxTime(){
  if(!fxIn)return;const ref=(A.playing&&A.bpm)?A:(B.playing&&B.bpm)?B:(A.bpm?A:B);const bl=ref&&ref.bpm?60/ref.effBpm():0.5;
- const t=clamp(bl*FXDIV[FX.div],0.05,2.9);fxDelay.delayTime.setTargetAtTime(t,ctx.currentTime,0.05);
- flLfoG.gain.value=0.003;
+ const t=clamp(bl*FXDIV[FX.div],0.04,3.8);fxBank.forEach(o=>o.time&&o.time(t,bl));
 }
 /* ---- Sampler (síntesis, sin archivos) ---- */
 let SAMP=[],sampG;
@@ -915,7 +969,7 @@ let XF,TAPBPM=0;
 function xfGains(){const x=(MX.xf+1)/2;if(MX.curve==='cut')return[clamp((1-x)/0.06,0,1),clamp(x/0.06,0,1)];return[Math.cos(x*Math.PI/2),Math.sin(x*Math.PI/2)];}
 function applyXF(){const[a,b]=xfGains();A.xg.gain.value=a;B.xg.gain.value=b;}
 function audible(d){const g=xfGains()[d===A?0:1];return Math.pow(MX[d.id].fader,1.6)*g;}
-function applySplit(){if(!outNormal)return;if(window.ROUTE&&ROUTE.state&&ROUTE.state.g){ROUTE.apply();return;}outNormal.gain.value=SET.split?0:1;splitG.gain.value=SET.split?1:0;monoM.gain.value=Math.min(1,2*(1-HP.mix))*Math.min(1,HP.vol*1.4);cueMono.gain.value=Math.min(1,2*HP.mix)*Math.min(1,HP.vol*1.4);}
+function applySplit(){if(!outNormal)return;if(window.ROUTE&&ROUTE.state&&ROUTE.state.g){ROUTE.apply();return;}outNormal.gain.value=SET.split?0:1;splitG.gain.value=SET.split?1:0;monoM.gain.value=Math.min(1,2*HP.mix)*Math.min(1,HP.vol*1.4);cueMono.gain.value=Math.min(1,2*(1-HP.mix))*Math.min(1,HP.vol*1.4);}
 
 /* ================= AUDIO INIT ================= */
 async function loadWorklet(){
@@ -1197,5 +1251,6 @@ $('#startBtn').addEventListener('click',async()=>{
 <script src="pulse.js"></script>
 <script src="route.js"></script>
 <script src="keys.js"></script>
+<script src="size.js"></script>
 </body>
 </html>

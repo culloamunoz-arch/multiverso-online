@@ -51,7 +51,6 @@ body.rb:not(.mx-compact):not(.mx-hidden) .mc{padding-top:8px;gap:6px}
 body.rb:not(.mx-compact):not(.mx-hidden) .knobs{gap:5px}
 body.rb:not(.mx-compact):not(.mx-hidden) .fxs{margin-bottom:6px}
 body.rb #stage{align-items:start}
-body.rb #rbBrowser{min-height:280px}
 @media (max-width:1300px){body.rb #mixer{width:280px}}
 /* RB: mezclador completo más bajo para que la lista de temas quede a la vista */
 body.rb:not(.mx-compact):not(.mx-hidden) #mixer{padding:7px 10px}
@@ -68,3 +67,28 @@ body.rb:not(.mx-compact):not(.mx-hidden) .xf{margin-top:4px}
 body.rb:not(.mx-compact):not(.mx-hidden) .fxb{padding:6px 0}
 body.rb:not(.mx-compact):not(.mx-hidden) .fxs{padding:5px;margin-bottom:5px}
 body.rb:not(.mx-compact):not(.mx-hidden) .fxh{margin-bottom:3px}
+
+/* ===== Tamaño de la pantalla ===== */
+:root{--sz:1;--mxz:1;--wh:70px}
+#stage{zoom:var(--sz);max-width:calc(1500px / var(--sz))}
+#mixer{zoom:var(--mxz)}
+#waveWrap #waves{height:var(--wh)}
+body.rb #rbBrowser{min-height:var(--rbh,280px)}
+body.hide-coach #coach{display:none}
+body.hide-bar #pulseBar{display:none}
+.szr{padding:8px 0;border-bottom:1px solid #26272d;font-size:14px}
+.szr label{display:flex;justify-content:space-between;margin-bottom:6px}
+.szr input[type=range]{width:100%;accent-color:#b8ff3c}
+.szr input:disabled{opacity:.4}
+
+/* ===== Beat FX ampliado y Color FX por canal ===== */
+.fxs{position:relative}
+.fxname{flex:2.2!important;font-size:11px!important;letter-spacing:.05em}
+.fxgrid{display:none;position:absolute;left:4px;right:4px;top:62px;z-index:25;background:#17181c;border:1px solid #4a4b53;border-radius:9px;padding:6px;grid-template-columns:repeat(3,1fr);gap:4px;box-shadow:0 8px 24px #000b}
+.fxgrid.open{display:grid}
+.fxgrid .fxb{padding:7px 0;font-size:10px}
+.fxb.on{background:#2a3a10;border-color:var(--acc);color:#fff}
+.cfxr{display:flex;gap:3px;width:100%;margin:1px 0 0}
+.cfxr button{flex:1;min-width:0;height:20px;padding:0 1px;font-size:8px;font-weight:700;letter-spacing:.02em;border-radius:5px;border:1px solid #35363d;background:#1a1b1f;color:#cfd2da;white-space:nowrap;overflow:hidden}
+.cfxr button.on{background:#2a3a10;border-color:var(--acc);color:#fff}
+.cfxr .cfxs.on{background:var(--acc);color:#111}

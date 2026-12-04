@@ -75,7 +75,7 @@ function setDest(n){
 function apply(){
  if(!ctx||!R.g||typeof outNormal==='undefined'||!outNormal)return;
  const m=effective();R.lastEffective=m;
- const vol=Math.min(1,HP.vol*1.4),mixCue=Math.min(1,2*HP.mix),mixMst=Math.min(1,2*(1-HP.mix));
+ const vol=Math.min(1,HP.vol*1.4),mixCue=Math.min(1,2*(1-HP.mix)),mixMst=Math.min(1,2*HP.mix); // izquierda = CUE, derecha = MASTER (igual que la perilla MIX de la FLX4)
  // modo estéreo / dividido (cadena original)
  outNormal.gain.value=m==='stereo'?1:0;
  splitG.gain.value=m==='split'?1:0;
