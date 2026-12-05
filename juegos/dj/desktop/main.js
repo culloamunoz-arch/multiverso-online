@@ -1,4 +1,4 @@
-const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain}=require('electron');
+const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain,dialog}=require('electron');
 const {spawn,execFile}=require('child_process');const fs=require('fs');
 const path=require('path');const {pathToFileURL}=require('url');
 
@@ -60,6 +60,32 @@ function jxa(script,args){return new Promise(res=>{
 });}
 ipcMain.handle('am:lists',()=>jxa(AM_LISTS,[]));
 ipcMain.handle('am:tracks',(e,id)=>/^[0-9A-F]{16}$/i.test(String(id))?jxa(AM_TRACKS,[String(id)]):{ok:false,msg:'Lista no válida.'});
+
+/* ---- carpetas de música: selector nativo (showDirectoryPicker se queda colgado en Electron) ---- */
+const AUDIO=/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|aif|aiff|webm)$/i;
+const rootsFile=()=>path.join(app.getPath('userData'),'carpetas.json');
+const roots=()=>{try{return JSON.parse(fs.readFileSync(rootsFile(),'utf8'));}catch(e){return [];}};
+async function walk(dir,rel,out){
+  let es;try{es=await fs.promises.readdir(dir,{withFileTypes:true});}catch(e){return;}
+  const files=[],dirs=[];
+  for(const e of es){if(e.name.startsWith('.'))continue;if(e.isDirectory())dirs.push(e.name);else if(e.isFile()&&AUDIO.test(e.name))files.push(e.name);}
+  const got=await Promise.all(files.map(async n=>{const f=path.join(dir,n);try{return {name:n,path:rel+'/'+n,disk:f,size:(await fs.promises.stat(f)).size};}catch(e){return null;}}));
+  for(const x of got)if(x&&out.length<20000)out.push(x);
+  for(const n of dirs)if(out.length<20000)await walk(path.join(dir,n),rel+'/'+n,out);
+}
+ipcMain.handle('dir:pick',async e=>{
+  const r=await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender),{title:'Elige tu carpeta de música',properties:['openDirectory']});
+  if(r.canceled||!r.filePaths[0])return null;
+  const root=r.filePaths[0],out=[];await walk(root,path.basename(root),out);
+  fs.writeFileSync(rootsFile(),JSON.stringify([...new Set([...roots(),root])]));
+  return {name:path.basename(root),files:out};
+});
+// solo entrega audio que esté dentro de una carpeta elegida por el usuario
+ipcMain.handle('file:read',async(e,p)=>{
+  const f=path.resolve(String(p));
+  if(!AUDIO.test(f)||!roots().some(r=>f.startsWith(r.endsWith(path.sep)?r:r+path.sep)))return null;
+  try{return await fs.promises.readFile(f);}catch(err){return null;}
+});
 
 app.whenReady().then(()=>{
   protocol.handle('app',req=>{
