@@ -190,7 +190,7 @@ function diag(){
  else if(!R.labelsOK)warn('FLX4 como salida de audio','No puedo ver los nombres de las salidas. Toca “Elegir salida…” para darle permiso al navegador.');
  else warn('FLX4 como salida de audio','No aparece ninguna salida llamada FLX4/DDJ. Revisa el cable USB y que esté encendida.');
  const md=window.PULSE&&PULSE._MIDI;
- if(md){/conectada/.test(md.status)?ok('FLX4 por MIDI (controles)','Conectada: perillas, faders y pads responden.'):warn('FLX4 por MIDI (controles)',md.status||'Sin conectar');}
+ if(md){/conectada/.test(md.status)?ok('Controladora por MIDI (controles)','Conectada: perillas, faders y pads responden.'):warn('Controladora por MIDI (controles)',md.status||'Sin conectar');}
  const m=R.lastEffective;
  if(NAT())(R.nat&&R.nat.ok)?ok('Puente nativo de audífonos','Activo: '+R.nat.msg):warn('Puente nativo de audífonos',R.nat?R.nat.msg:'Disponible en esta app (no activado todavía). Pulsa “Arreglar automáticamente”.');
  if(m==='flx4'||m==='dual'||m==='split'||m==='native')ok('CUE por canal','Listo: el botón 🎧 CUE de cada canal se escucha en los audífonos ('+({flx4:'canales 3-4 de la FLX4',dual:'salida de audífonos elegida',split:'canal derecho',native:'canales 3-4 de la FLX4 por el puente nativo'}[m])+').');
@@ -244,7 +244,7 @@ function render(){
  ${NAT()?mode('native','Audífonos por el puente nativo (canales 3-4 de la FLX4)','Los monitores salen por la salida elegida y el CUE por canal va a los canales 3-4 de la FLX4 con un ayudante nativo de CoreAudio. Sirve cuando el navegador solo abre 2 canales de la FLX4. '+(R.nat?(R.nat.ok?'✔ '+esc(R.nat.msg):'⚠ '+esc(R.nat.msg)):''),false):''}
  ${mode('dual','Audífonos por otra salida (jack del Mac, Bluetooth u otra tarjeta)','Los monitores salen por la salida elegida (la FLX4) y los audífonos por otro dispositivo. Sirve cuando la FLX4 solo abre 2 canales. La pre-escucha llega con un poco de retraso, normal para escuchar un tema antes de mezclarlo.',false)}
  <div id="rmHp" style="${R.mode==='dual'?'':'display:none'};margin:-2px 0 8px"><select class="in" id="rmHpSel">${[`<option value="">— elige la salida de audífonos —</option>`].concat(R.devs.filter(d=>d.deviceId!=='communications'&&d.deviceId!==sel).map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===R.hpSink?'selected':''}>${esc(d.label||('Salida '+(i+1)))}</option>`)).join('')}</select>${hpOut()?'':'<small class="mut">Este navegador no permite elegir una segunda salida.</small>'}</div>
- <div id="rmPh" style="${R.mode==='flx4'?'':'display:none'}"><label class="tg" style="border:none"><span>Audífonos en 4 canales<small>“Mezcla por software”: el control HP MIX de DECKS (o la perilla MIX de la FLX4 por MIDI) mezcla master y pre-escucha. “Solo pre-escucha”: sale únicamente el canal con 🎧 CUE, y la mezcla la hace la propia FLX4.</small></span><select id="rmPhSel" class="in" style="width:auto"><option value="soft" ${R.phMix==='soft'?'selected':''}>Mezcla por software</option><option value="cue" ${R.phMix==='cue'?'selected':''}>Solo pre-escucha</option></select></label></div>
+ <div id="rmPh" style="${R.mode==='flx4'?'':'display:none'}"><label class="tg" style="border:none"><span>Audífonos en 4 canales<small>“Mezcla por software”: el control HP MIX de DECKS (o la perilla MIX de la Controladora por MIDI) mezcla master y pre-escucha. “Solo pre-escucha”: sale únicamente el canal con 🎧 CUE, y la mezcla la hace la propia FLX4.</small></span><select id="rmPhSel" class="in" style="width:auto"><option value="soft" ${R.phMix==='soft'?'selected':''}>Mezcla por software</option><option value="cue" ${R.phMix==='cue'?'selected':''}>Solo pre-escucha</option></select></label></div>
  <h3>3 · Pruebas de sonido</h3>
  <p class="mut" style="font-size:12.5px;margin:0 0 6px">Baja el volumen de tus parlantes y audífonos antes de probar. Cada tono dura un segundo.</p>
  <div class="rmT"><b>Monitores</b><button class="btn sm" data-t="m" data-p="-1">Izq.</button><button class="btn sm" data-t="m" data-p="1">Der.</button><button class="btn sm" data-t="m" data-p="0">Ambos</button></div>
@@ -320,7 +320,7 @@ async function autoFix(){
   L(ctx.state==='running','Audio '+(ctx.state==='running'?'activo.':'en pausa: toca cualquier botón de DECKS.'));
   const md=window.PULSE&&PULSE._MIDI;
   if(md&&!/conectada/.test(md.status)){const c=$('#pbM');if(c)c.click();await sleep(900);}
-  if(md)L(/conectada/.test(md.status),'FLX4 por MIDI: '+md.status);
+  if(md)L(/conectada/.test(md.status),'Controladora por MIDI: '+md.status);
   await listDevices();
   const flx=R.devs.find(d=>FLX_RE.test(d.label||'')&&realDev(d));
   if(!flx){L(false,'No veo la FLX4 como salida de audio: revisa el cable USB y que esté encendida. Luego pulsa de nuevo.');}
