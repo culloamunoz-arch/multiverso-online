@@ -1,5 +1,5 @@
 const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain}=require('electron');
-const {spawn}=require('child_process');const fs=require('fs');
+const {spawn,execFile}=require('child_process');const fs=require('fs');
 const path=require('path');const {pathToFileURL}=require('url');
 
 // Esquema propio "app://" = contexto seguro (necesario para Web MIDI y audio)
@@ -47,6 +47,19 @@ ipcMain.on('hp:data',(e,b)=>{
 });
 ipcMain.handle('hp:stop',()=>{hpKill();return true;});
 app.on('before-quit',hpKill);
+
+/* ---- Apple Music: leer listas desde la app Música (solo lectura) ---- */
+const AM_LISTS=`function run(){const M=Application('Music');return JSON.stringify(M.userPlaylists().map(p=>({id:p.persistentID(),name:p.name(),n:p.tracks.length})).filter(p=>p.n>0));}`;
+const AM_TRACKS=`function run(argv){const M=Application('Music');const p=M.userPlaylists.whose({persistentID:argv[0]})[0];const t=p.tracks;if(!t.length)return '[]';const n=t.name(),a=t.artist(),b=t.bpm(),g=t.genre();return JSON.stringify(n.slice(0,500).map((x,i)=>({title:x,artist:a[i],bpm:b[i],genre:g[i]})));}`;
+function jxa(script,args){return new Promise(res=>{
+  if(process.platform!=='darwin')return res({ok:false,msg:'Apple Music solo está disponible en Mac.'});
+  execFile('/usr/bin/osascript',['-l','JavaScript','-e',script,...args],{timeout:60000,maxBuffer:8e6},(err,out,errOut)=>{
+    if(err)return res({ok:false,msg:/-1743|not allowed|no est. autorizad/i.test(errOut)?'macOS no dio permiso. Actívalo en Configuración del Sistema → Privacidad y seguridad → Automatización.':'No pude leer Música: '+String(errOut||err.message).trim().slice(0,200)});
+    try{res({ok:true,data:JSON.parse(out)});}catch(e){res({ok:false,msg:'Respuesta inesperada de Música.'});}
+  });
+});}
+ipcMain.handle('am:lists',()=>jxa(AM_LISTS,[]));
+ipcMain.handle('am:tracks',(e,id)=>/^[0-9A-F]{16}$/i.test(String(id))?jxa(AM_TRACKS,[String(id)]):{ok:false,msg:'Lista no válida.'});
 
 app.whenReady().then(()=>{
   protocol.handle('app',req=>{

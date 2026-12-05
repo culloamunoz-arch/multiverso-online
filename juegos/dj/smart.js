@@ -43,41 +43,39 @@ const both=s=>({neg:s,pos:s});
 
 // MacroPreset: qué efectos participan, con qué curva, límites mínimo/máximo y comportamiento según BPM
 const PRESETS=[
- {id:'sweep',name:'SWEEP',desc:'Barrido clásico: filtro con resonancia, eco, reverb y ducking.',params:{
+ {id:'filter',name:'FILTRO',desc:'Limpio: a la izquierda quedan los graves, a la derecha los agudos.',params:{
+  filter:{neg:spec(22000,180,L,true),pos:spec(20,6000,L,true)},
+  resonance:both(spec(0.7,2))}},
+ {id:'sweep',name:'SWEEP',desc:'Barrido con un toque de eco y reverb.',params:{
   filter:{neg:spec(22000,240,L,true),pos:spec(20,5200,L,true)},
-  resonance:{neg:spec(1,10,LATE),pos:spec(1,7,LATE)},
-  echoMix:{neg:spec(0,0.4,LATE),pos:spec(0,0.85,L)},
-  echoFeedback:both(spec(0.3,0.75,LATE)),
+  resonance:both(spec(0.7,3,LATE)),
+  echoMix:{neg:spec(0,0.2,LATE),pos:spec(0,0.35,L)},
+  echoFeedback:both(spec(0.25,0.5,LATE)),
   echoBeats:both(spec(0.75,0.75)),
-  reverbMix:{neg:spec(0,1.1,L),pos:spec(0,0.5,L)},
-  noise:{pos:spec(0,0.12,[[0,0],[0.7,0],[1,1]])},noiseCut:{pos:spec(3000,3000)},
-  duck:both(spec(0,0.4)),
-  mod:both(spec(0,0.5,[[0,0],[0.6,0],[1,1]])),modBeats:both(spec(4,4))}},
- {id:'riser',name:'SUBIDA',desc:'Tensión: ruido que sube, resonancia, eco y ducking fuerte hacia la derecha.',params:{
+  reverbMix:{neg:spec(0,0.45,L),pos:spec(0,0.25,L)},
+  duck:both(spec(0,0.25))}},
+ {id:'riser',name:'SUBIDA',desc:'Tensión: filtro, eco y ducking hacia la derecha.',params:{
   filter:{neg:spec(22000,300,L,true),pos:spec(20,6500,L,true)},
-  resonance:{neg:spec(1,6,LATE),pos:spec(1,9,LATE)},
-  echoMix:{neg:spec(0,0.3,LATE),pos:spec(0,0.55,EARLY)},
-  echoFeedback:{neg:spec(0.3,0.6,LATE),pos:spec(0.3,0.82,LATE)},
+  resonance:both(spec(0.7,3,LATE)),
+  echoMix:{neg:spec(0,0.15,LATE),pos:spec(0,0.3,EARLY)},
+  echoFeedback:both(spec(0.25,0.55,LATE)),
   echoBeats:both(spec(0.5,0.5)),
-  reverbMix:{neg:spec(0,0.9,L),pos:spec(0,0.4,LATE)},
-  noise:{neg:spec(0,0.14,LATE),pos:spec(0,0.38,EARLY)},noiseCut:{neg:spec(900,900),pos:spec(800,7500,L,true)},
-  duck:{neg:spec(0,0.25),pos:spec(0,0.5)},
-  mod:{pos:spec(0,0.35,LATE)},modBeats:both(spec(2,2))}},
- {id:'space',name:'ESPACIO',desc:'Ambiente: reverb grande, filtro suave y modulación de tono.',params:{
+  reverbMix:{neg:spec(0,0.4,L),pos:spec(0,0.2,LATE)},
+  duck:{neg:spec(0,0.2),pos:spec(0,0.35)}}},
+ {id:'space',name:'ESPACIO',desc:'Ambiente: reverb y filtro suave.',params:{
   filter:{neg:spec(22000,1200,L,true),pos:spec(20,1500,L,true)},
-  resonance:both(spec(0.7,2.5)),
-  echoMix:both(spec(0,0.35,LATE)),echoFeedback:both(spec(0.35,0.6)),echoBeats:both(spec(1,1)),
-  reverbMix:both(spec(0,1.25,EARLY)),
-  duck:both(spec(0,0.25)),
-  mod:both(spec(0,0.6,L)),modBeats:both(spec(8,8))}},
+  resonance:both(spec(0.7,1.2)),
+  echoMix:both(spec(0,0.18,LATE)),echoFeedback:both(spec(0.3,0.45)),echoBeats:both(spec(1,1)),
+  reverbMix:both(spec(0,0.7,EARLY)),
+  duck:both(spec(0,0.2))}},
  {id:'dub',name:'DUB',desc:'Eco largo sincronizado al BPM, con ducking para que respire.',params:{
   filter:{neg:spec(22000,900,L,true),pos:spec(20,900,L,true)},
-  resonance:both(spec(1,3.5,LATE)),
-  echoMix:{neg:spec(0,0.7,EARLY),pos:spec(0,1,EARLY)},
-  echoFeedback:both(spec(0.35,0.88,L)),
+  resonance:both(spec(0.7,1.5,LATE)),
+  echoMix:{neg:spec(0,0.4,EARLY),pos:spec(0,0.55,EARLY)},
+  echoFeedback:both(spec(0.3,0.65,L)),
   echoBeats:both(spec(0.75,0.75)),
-  reverbMix:{neg:spec(0,0.3,LATE)},
-  duck:both(spec(0,0.55,EARLY))}}
+  reverbMix:{neg:spec(0,0.15,LATE)},
+  duck:both(spec(0,0.4,EARLY))}}
 ];
 // valores neutros (perilla al centro, o parámetro que el preset no usa)
 const NEUTRAL={filter:null,resonance:0,echoMix:0,echoFeedback:0.45,echoBeats:0.75,reverbMix:0,noise:0,noiseCut:3000,duck:0,mod:0,modBeats:4};

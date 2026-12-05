@@ -83,6 +83,8 @@ function setDest(n){
 }
 function apply(){
  if(!ctx||!R.g||typeof outNormal==='undefined'||!outNormal)return;
+ // si la salida ya da 4 canales, el puente sobra: pasar a 4 canales (sin retraso). Va aquí para no depender de setSinkId
+ if(R.mode==='native'&&canFlx4()){R.mode='flx4';LSset('dj_route_mode',R.mode);if(R.nat)natStop();}
  const m=effective();R.lastEffective=m;
  const vol=Math.min(1,HP.vol*1.4),mixCue=Math.min(1,2*(1-HP.mix)),mixMst=Math.min(1,2*HP.mix); // izquierda = CUE, derecha = MASTER (igual que la perilla MIX de la FLX4)
  // modo estéreo / dividido (cadena original)
@@ -92,8 +94,9 @@ function apply(){
  // modo 4 canales
  const g=R.g;
  g.mst.gain.value=1;
- g.cueMix.gain.value=R.phMix==='cue'?1:mixCue;
- g.mstMix.gain.value=R.phMix==='cue'?0:mixMst;
+ const soloCue=R.phMix==='cue'||m==='native'; // en el puente nativo el master llegaría con retraso (eco): audífonos solo CUE
+ g.cueMix.gain.value=soloCue?1:mixCue;
+ g.mstMix.gain.value=soloCue?0:mixMst;
  g.hp.gain.value=vol;
  // audífonos por otra salida: la mezcla de audífonos va a un segundo dispositivo
  if(R.hpDest){
@@ -181,7 +184,7 @@ function diag(){
  if(window.self!==window.top)warn('Estás dentro de claude.ai','Aquí el navegador bloquea MIDI y el cambio de salida. Para usar la FLX4 abre el sitio, el archivo HTML o el instalador.');
  const n=(()=>{try{return ctx.destination.maxChannelCount;}catch(e){return 2;}})();
  n>=4?ok('Canales de la salida',`${n} canales: sirve para monitores (1-2) + audífonos (3-4).`):warn('Canales de la salida',`${n} canales. La FLX4 expone 4 (master 1-2 y audífonos 3-4); si ves 2, el sistema la está abriendo en estéreo. Elige la FLX4 como salida. En Mac: Configuración de Audio MIDI → DDJ-FLX4 → Salida → Configurar altavoces → Multicanal (cuatro canales) y reinicia DECKS. En Windows: instala el driver de Pioneer DJ (Configuración → Sonido → DDJ-FLX4 → Propiedades → Avanzado).`);
- if(n<4&&R.sink&&FLX_RE.test(R.sinkLabel||''))bad('Hace falta reiniciar','macOS ya ve la FLX4 con 4 canales, pero el navegador fija los canales al abrir el audio. Pulsa “Reiniciar audio” abajo: DECKS se recarga y la abre en 4 canales (tus pistas cargadas se vacían).');
+ if(n<4&&R.lastEffective!=='native'&&R.sink&&FLX_RE.test(R.sinkLabel||''))bad('Hace falta reiniciar','macOS ya ve la FLX4 con 4 canales, pero el navegador fija los canales al abrir el audio. Pulsa “Reiniciar audio” abajo: DECKS se recarga y la abre en 4 canales (tus pistas cargadas se vacían).');
  const flx=R.devs.find(d=>FLX_RE.test(d.label||''));
  if(flx)ok('FLX4 como salida de audio','Detectada: '+flx.label);
  else if(!R.labelsOK)warn('FLX4 como salida de audio','No puedo ver los nombres de las salidas. Toca “Elegir salida…” para darle permiso al navegador.');
@@ -194,7 +197,7 @@ function diag(){
  else warn('CUE por canal','Ahora DECKS solo manda 2 canales a la salida. Si en los audífonos oyes el master, lo hace la propia FLX4 (botón MASTER CUE), no DECKS: el CUE de cada canal no tiene por dónde salir. Pulsa “Arreglar automáticamente”.');
  if(R.mode==='flx4'&&m!=='flx4')bad('Modo 4 canales no disponible','Pediste monitores 1-2 + audífonos 3-4, pero la salida actual solo tiene '+n+' canales. Por ahora todo sale por estéreo.');
  else if(R.mode==='dual'&&m!=='dual')warn('Audífonos por otra salida','Elige abajo el dispositivo para los audífonos.');
- else ok('Modo activo',{dual:'Monitores por la salida elegida · audífonos por otra salida: '+(R.hpLabel||'—'),stereo:'Estéreo normal (sin audífonos separados)',split:'Audífonos divididos: izquierda = mezcla, derecha = pre-escucha',flx4:'4 canales: monitores = 1-2, audífonos = 3-4'}[m]);
+ else ok('Modo activo',{dual:'Monitores por la salida elegida · audífonos por otra salida: '+(R.hpLabel||'—'),stereo:'Estéreo normal (sin audífonos separados)',split:'Audífonos divididos: izquierda = mezcla, derecha = pre-escucha',flx4:'4 canales: monitores = 1-2, audífonos = 3-4',native:'Puente nativo: monitores = 1-2 por el navegador · audífonos = 3-4 de la FLX4, solo CUE (HP MIX no aplica)'}[m]);
  if(R.err)bad('Aviso',R.err);
  return L;
 }
@@ -233,7 +236,7 @@ function render(){
  <h3>1 · Dispositivo de salida</h3>
  <select class="in" id="rmSink" ${sinkSupported()?'':'disabled'}>${opts}</select>
  <div class="brow"><button class="btn" id="rmPick">Elegir salida…</button><button class="btn" id="rmRef">Actualizar lista</button></div>
- ${(n<4&&R.sink&&FLX_RE.test(R.sinkLabel||''))?'<div class="brow"><button class="btn" id="rmReload">🔁 Reiniciar audio (abre la FLX4 en 4 canales)</button></div>':''}
+ ${(n<4&&eff!=='native'&&R.sink&&FLX_RE.test(R.sinkLabel||''))?'<div class="brow"><button class="btn" id="rmReload">🔁 Reiniciar audio (abre la FLX4 en 4 canales)</button></div>':''}
  <h3>2 · Cómo se reparten monitores y audífonos</h3>
  ${mode('stereo','Estéreo normal','Todo por la salida elegida. Sin audífonos separados.',false)}
  ${mode('split','Audífonos divididos (cualquier tarjeta estéreo)','Izquierda = mezcla que escucha el público, derecha = pre-escucha. Úsalo con unos audífonos conectados a la misma salida (cable en Y).',false)}

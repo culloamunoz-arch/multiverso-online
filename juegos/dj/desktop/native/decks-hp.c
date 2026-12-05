@@ -147,8 +147,8 @@ int main(int argc, char **argv) {
   AudioObjectPropertyAddress ra = addr(kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal);
   AudioObjectGetPropertyData(dev, &ra, 0, NULL, &rs, &rate);
   devRate = rate > 0 ? rate : 44100.0;
-  prefill = (unsigned long)(srcRate * 0.05); /* 50 ms de colchón */
-  maxFill = (unsigned long)(srcRate * 0.25);
+  prefill = (unsigned long)(srcRate * 0.10); /* 100 ms de colchón */
+  maxFill = (unsigned long)(srcRate * 0.35);
 
   pthread_t th;
   pthread_create(&th, NULL, reader, NULL);

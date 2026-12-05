@@ -687,6 +687,25 @@ async function spCall(tool,kind,val,btn,status){
  catch(e){SPST=spErr(e);status.textContent=SPST.msg;}
  btn.disabled=false;renderTab();
 }
+/* ---------- APPLE MUSIC (app Música del Mac, solo en la app de escritorio) ---------- */
+let AMLISTS=null,AMSEL='',AMMSG='';
+const amNat=()=>window.DECKSNATIVE&&window.DECKSNATIVE.amLists?window.DECKSNATIVE:null;
+function amCardHTML(){
+ if(!amNat())return`<div class="card"><h4>🍎 Apple Music</h4><p class="mut" style="font-size:12.5px">Disponible en la app de DECKS para Mac.</p></div>`;
+ return`<div class="card"><h4>🍎 Apple Music</h4><p class="mut" style="font-size:12.5px;line-height:1.5">Lee tus listas desde la app Música de este Mac (solo datos del tema, no el audio). La primera vez macOS pide permiso.</p>
+ <div class="brow">${AMLISTS&&AMLISTS.length?`<select class="in" id="amSel" style="flex:1;min-width:180px">${AMLISTS.map(l=>`<option value="${esc(l.id)}" ${l.id===AMSEL?'selected':''}>${esc(l.name)} (${l.n})</option>`).join('')}</select><button class="btn acc" id="amLoad">Cargar lista</button>`:''}<button class="btn" id="amList">${AMLISTS?'Actualizar listas':'Ver mis listas'}</button></div>
+ <p class="mut" style="font-size:12px" id="amMsg">${esc(AMMSG)}</p></div>`;
+}
+function bindAppleMusic(){
+ const n=amNat();if(!n)return;
+ const busy=(b,t)=>{b.disabled=true;$('#amMsg').textContent=t;};
+ $('#amList').onclick=async()=>{busy($('#amList'),'Leyendo listas…');const r=await n.amLists();if(r.ok){AMLISTS=r.data;AMMSG=r.data.length?'':'No encontré listas con temas.';}else AMMSG=r.msg;renderTab();};
+ if($('#amSel'))$('#amSel').onchange=e=>{AMSEL=e.target.value;};
+ if($('#amLoad'))$('#amLoad').onclick=async()=>{AMSEL=$('#amSel').value;busy($('#amLoad'),'Cargando temas…');const r=await n.amTracks(AMSEL);
+  if(!r.ok)AMMSG=r.msg;else if(!r.data.length)AMMSG='Esa lista no tiene temas.';
+  else{PL=r.data.map(t=>({title:t.title,artist:t.artist,bpm:t.bpm||null,cam:null,energy:null,genre:t.genre||null,est:false,src:'applemusic'}));LS.set('dj_pulse_pl',PL);PLP=analyzePlaylist(PL);GEN=[];AMMSG=PL.length+' tema(s) cargados.';}
+  renderTab();};
+}
 function spotifyCardHTML(){
  const ok=SPST.state==='ok'||SPST.state==='cargando';
  return`<div class="card"><h4>🟢 Spotify (conector)</h4><p style="font-size:13px" class="${SPST.state==='ok'?'':'mut'}" id="spMsg">${esc(SPST.msg)}</p>
@@ -978,6 +997,7 @@ function renderTab(){
   <p style="font-size:13px;line-height:1.5" class="mut">Pega la lista (una por línea: <b>Artista - Tema</b>, opcionalmente con BPM, Camelot o E1–E10), importa un CSV o trae temas desde Spotify (abajo). DECKS nunca reproduce audio de Spotify: solo analiza los datos.</p>
   <textarea id="plT" placeholder="Fred again.. - Delilah, 140 BPM, 5A\nPeggy Gou - (It Goes Like) Nanana\n…"></textarea>
   <div class="brow"><button class="btn acc" id="plGo">Analizar</button><label class="btn">Importar CSV<input type="file" id="plF" accept=".csv,.txt,text/csv,text/plain" hidden></label><button class="btn ai" id="plAI">🧠 Completar datos con IA</button>${PL.length?'<button class="btn" id="plClr">Borrar</button>':''}</div><div class="aiout" id="plOut"></div></div>
+  ${amCardHTML()}
   ${spotifyCardHTML()}
   ${P?`<div class="card"><h4>Resultado · ${P.n} temas</h4><div class="st"><div><small>BPM promedio</small><b>${P.bpm||'—'}</b></div><div><small>Energía promedio</small><b>${P.energy||'—'}</b></div><div><small>Dificultad para mezclar</small><b>${P.diff}/10</b><small>${P.diffL}</small></div><div><small>Géneros predominantes</small><b style="font-size:13px">${P.gens.length?P.gens.map(g=>esc(g[0])).join(', '):'—'}</b></div></div>
   <h4 style="margin-top:12px">Distribución Camelot</h4>${camHTML(P.dist)}
@@ -991,7 +1011,7 @@ function renderTab(){
   $('#plF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)run(await f.text());};
   $('#plAI').onclick=()=>{if(!PL.length)PL=parsePlaylist($('#plT').value);aiComplete($('#plAI'),$('#plOut'));};
   if($('#plClr'))$('#plClr').onclick=()=>{PL=[];PLP=null;LS.set('dj_pulse_pl',PL);renderTab();};
-  bindSpotify();
+  bindSpotify();bindAppleMusic();
   if($('#plEx'))$('#plEx').onclick=()=>{generateExercises();HUB.tab='practica';renderTabs();renderTab();};
  }
  else if(t==='progreso'){
@@ -1136,6 +1156,7 @@ let rbT=0;function rbTick(){if(!RB.on)return;const t=T();if(t-rbT>2){rbT=t;if(RB
 const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{},map:LS.get('dj_midi_map',{}),learn:null};
 const MLEARN={sfader:'SMART FADER',smart:'SMART CFX (general, puedes asignar los dos botones)',type:'Cambiar preset / tipo de CFX',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
 {let ch=false;Object.keys(MIDI.map).forEach(q=>{const a=MIDI.map[q];const n=/^smart[AB]$/.test(a)?'smart':/^type[AB]$/.test(a)?'type':a;if(n!==a){MIDI.map[q]=n;ch=true;}});if(ch)LS.set('dj_midi_map',MIDI.map);} // SMART CFX ahora es general
+{let ch=false;Object.keys(MIDI.map).forEach(q=>{if(/^(smart|type|sfader)$/.test(MIDI.map[q])&&(/^b/.test(q)||/^9[01]:3f$/.test(q))){delete MIDI.map[q];ch=true;}});if(ch)LS.set('dj_midi_map',MIDI.map);} // SHIFT y el jog quedaban aprendidos como botón
 const mKey=(st,d1)=>{const ty=st&0xF0,ch=st&0x0F;return (ty===0x80?(0x90|ch):st).toString(16)+':'+((ty===0xB0&&d1<0x40)?(d1&0x1F):d1).toString(16);};
 const mUnmap=a=>{Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===a)MIDI.map[q]=undefined;});Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===undefined)Reflect.deleteProperty(MIDI.map,q);});};
 async function midiInit(manual){
@@ -1154,13 +1175,21 @@ function midiBind(){
  if(flx&&!MIDI.hello){MIDI.hello=1;toast('🎛 DDJ-FLX4 conectada: el mezclador físico controla DECKS',2800);}
  MIDI.led={};midiUI();
 }
+/* App de escritorio: conectar la FLX4 sola al abrir y reintentar (p. ej. si se enchufa después) */
+let midiBusy=false;
+async function midiAuto(){
+ if(midiBusy||!navigator.requestMIDIAccess)return;
+ if(MIDI.acc){if(!/conectada/.test(MIDI.status))midiBind();return;}
+ midiBusy=true;try{await midiInit(false);}finally{midiBusy=false;}
+}
+if(window.DECKSNATIVE){setTimeout(midiAuto,300);setInterval(midiAuto,3000);}
 function midiUI(){const c=$('#pbM');if(c){c.textContent='🎛 '+(/conectada/.test(MIDI.status)?'FLX4 ✓':MIDI.acc?'FLX4 —':'Conectar FLX4');c.classList.toggle('c-ex',/conectada/.test(MIDI.status));}const st=$('#mdSt');if(st)st.textContent=MIDI.status;}
 function midiSend(a,b,c){for(const o of MIDI.outs){try{o.send([a,b,c]);}catch(e){}}}
 function midiLed(key,a,b,on){const v=on?0x7F:0;if(MIDI.led[key]===v)return;MIDI.led[key]=v;midiSend(a,b,v);}
 let mdT=0;function midiTick(){if(!MIDI.outs.length)return;const t=T();if(t-mdT<0.12)return;mdT=t;
  [A,B].forEach((d,ch)=>{midiLed('p'+ch,0x90+ch,0x0B,d.playing&&!d.cuePrev);midiLed('c'+ch,0x90+ch,0x0C,d.loaded&&(!d.playing||d.cuePrev));
   {const vv=Math.round(clamp(d.vu||0,0,1)*127);if(MIDI.led['v'+ch]!==vv){MIDI.led['v'+ch]=vv;midiSend(0xB0+ch,0x02,vv);}} // indicador de nivel del canal en la FLX4
-  midiLed('l'+ch,0x90+ch,0x4D,!!d.loop);for(let i=0;i<8;i++)midiLed('h'+ch+i,0x97+ch*2,i,d.hot&&d.hot[i]!=null);});}
+  midiLed('l'+ch,0x90+ch,0x4D,!!d.loop);midiLed('k'+ch,0x90+ch,0x54,!!d.pfl);for(let i=0;i<8;i++)midiLed('h'+ch+i,0x97+ch*2,i,d.hot&&d.hot[i]!=null);});}
 const v7=v=>v/127,c7=v=>clamp((v-64)/63,-1,1);
 function hiRes(key,msb,lsb){return lsb==null?msb/127:((msb<<7)|lsb)/16383;}
 function midiTap(){const t=$('#tap');if(t)t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));}
@@ -1173,6 +1202,8 @@ function jogTicks(d,t,mode){
  if(!d.playing){d.scrub(dS);return;}            // en pausa: girar el plato se oye (scrub)
  d.bend=clamp(t*0.03,-0.5,0.5);d.send({t:'bend',v:d.bend});ev((t>0?'nudgeP':'nudgeM')+d.id);
  clearTimeout(d._mb);d._mb=setTimeout(()=>{d.bend=0;d.send({t:'bend',v:0});},120);}
+function midiNextType(){if(SMART.cfxOn)SMART.nextPreset();else{A.cfxCycle();B.cfxCycle();}}
+function midiPadMode(d,m){d.padMode=m;ev('padMode'+m);d.ui();}
 function onMidi(e){
  const [st,d1,d2=0]=e.data;const type=st&0xF0,ch=st&0x0F;let val=d2;if(type===0x80)val=0;
  MIDI.log.unshift([st.toString(16),d1.toString(16),d2]);if(MIDI.log.length>12)MIDI.log.length=12;const lg=$('#mdLog');if(lg)lg.textContent=MIDI.log.map(x=>x.join(' ')).join('\n');
@@ -1180,13 +1211,14 @@ function onMidi(e){
  const press=val>0;
  // aprender un botón o perilla (SMART CFX, tipo de CFX, perilla CFX)
  if(MIDI.learn){
-  const knobL=/^cfx/.test(MIDI.learn),ok=knobL?(type===0xB0&&d1<0x20):((type===0x90||type===0xB0)&&press);
+  const knobL=/^cfx/.test(MIDI.learn),isShift=type===0x90&&ch<=1&&d1===0x3F,ok=knobL?(type===0xB0&&d1<0x20):(type===0x90&&press&&!isShift);
+  if(isShift)setShift(ch?B:A,press);
   if(ok){const k=mKey(st,d1);if(!/^(smart|type)$/.test(MIDI.learn))mUnmap(MIDI.learn);MIDI.map[k]=MIDI.learn;LS.set('dj_midi_map',MIDI.map);const nm=MLEARN[MIDI.learn];MIDI.learn=null;toast('✔ '+nm+' aprendido ('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
   return;}
  {const act=MIDI.map[mKey(st,d1)];
   if(act==='sfader'){if(press&&window.SMART)SMART.fader.toggle();return;}
-  if(act==='smart'){if(press&&window.SMART)SMART.toggleCfx();return;}
-  if(act==='type'){if(press&&window.SMART){if(SMART.cfxOn)SMART.nextPreset();else{A.cfxCycle();B.cfxCycle();}}return;}
+  if(act==='smart'){if(press&&window.SMART){if(SHIFT.A||SHIFT.B)midiNextType();else SMART.toggleCfx();}return;}
+  if(act==='type'){if(press&&window.SMART)midiNextType();return;}
   if(act){const d=/A$/.test(act)?A:B;
    if(/^cfx/.test(act)){if(type===0xB0&&d1<0x20){const cv=clamp(val/127*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;const c=CTL[d.id];c&&c.filter&&c.filter.set(cen);}return;}
    if(press){if(/^smart/.test(act))d.cfxSmart();else if(/^type/.test(act))d.cfxCycle();}
@@ -1195,6 +1227,12 @@ function onMidi(e){
   if(ch<=1){const d=ch?B:A;
    switch(d1){
     case 0x3F:setShift(d,press);break;
+    case 0x1B:if(press)midiPadMode(d,'hot');break;
+    case 0x1E:if(press)midiPadMode(d,'padfx');break;
+    case 0x20:if(press)midiPadMode(d,'jump');break;
+    case 0x6D:if(press)midiPadMode(d,'loop');break;
+    case 0x22:if(press)midiPadMode(d,'samp');break;
+    case 0x69:case 0x6B:case 0x6F:if(press)toast('KEYBOARD, PAD FX 2 y KEY SHIFT no están disponibles en DECKS',1500);break;
     case 0x0B:if(press){if(SHIFT[d.id])return;d.togglePlay();}break;
     case 0x0E:break;
     case 0x0C:if(press)d.cueDown();else d.cueUp();break;
