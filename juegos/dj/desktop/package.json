@@ -25,6 +25,7 @@
       "category": "public.app-category.music",
       "identity": null,
       "extendInfo": {
+        "NSAppleEventsUsageDescription": "Para leer tus listas desde la app Música.",
         "NSMicrophoneUsageDescription": "Para listar y elegir las salidas de audio (monitores y audífonos)."
       }
     },
