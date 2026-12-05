@@ -1134,7 +1134,8 @@ let rbT=0;function rbTick(){if(!RB.on)return;const t=T();if(t-rbT>2){rbT=t;if(RB
 
 /* ---------- PIONEER DDJ-FLX4 (Web MIDI) ---------- */
 const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{},map:LS.get('dj_midi_map',{}),learn:null};
-const MLEARN={sfader:'SMART FADER',smartA:'SMART CFX · canal 1',smartB:'SMART CFX · canal 2',typeA:'Tipo de CFX · canal 1',typeB:'Tipo de CFX · canal 2',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
+const MLEARN={sfader:'SMART FADER',smart:'SMART CFX (general, puedes asignar los dos botones)',type:'Cambiar preset / tipo de CFX',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
+{let ch=false;Object.keys(MIDI.map).forEach(q=>{const a=MIDI.map[q];const n=/^smart[AB]$/.test(a)?'smart':/^type[AB]$/.test(a)?'type':a;if(n!==a){MIDI.map[q]=n;ch=true;}});if(ch)LS.set('dj_midi_map',MIDI.map);} // SMART CFX ahora es general
 const mKey=(st,d1)=>{const ty=st&0xF0,ch=st&0x0F;return (ty===0x80?(0x90|ch):st).toString(16)+':'+((ty===0xB0&&d1<0x40)?(d1&0x1F):d1).toString(16);};
 const mUnmap=a=>{Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===a)MIDI.map[q]=undefined;});Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===undefined)Reflect.deleteProperty(MIDI.map,q);});};
 async function midiInit(manual){
@@ -1180,10 +1181,12 @@ function onMidi(e){
  // aprender un botón o perilla (SMART CFX, tipo de CFX, perilla CFX)
  if(MIDI.learn){
   const knobL=/^cfx/.test(MIDI.learn),ok=knobL?(type===0xB0&&d1<0x20):((type===0x90||type===0xB0)&&press);
-  if(ok){const k=mKey(st,d1);mUnmap(MIDI.learn);MIDI.map[k]=MIDI.learn;LS.set('dj_midi_map',MIDI.map);const nm=MLEARN[MIDI.learn];MIDI.learn=null;toast('✔ '+nm+' aprendido ('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
+  if(ok){const k=mKey(st,d1);if(!/^(smart|type)$/.test(MIDI.learn))mUnmap(MIDI.learn);MIDI.map[k]=MIDI.learn;LS.set('dj_midi_map',MIDI.map);const nm=MLEARN[MIDI.learn];MIDI.learn=null;toast('✔ '+nm+' aprendido ('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
   return;}
  {const act=MIDI.map[mKey(st,d1)];
   if(act==='sfader'){if(press&&window.SMART)SMART.fader.toggle();return;}
+  if(act==='smart'){if(press&&window.SMART)SMART.toggleCfx();return;}
+  if(act==='type'){if(press&&window.SMART){if(SMART.cfxOn)SMART.nextPreset();else{A.cfxCycle();B.cfxCycle();}}return;}
   if(act){const d=/A$/.test(act)?A:B;
    if(/^cfx/.test(act)){if(type===0xB0&&d1<0x20){const cv=clamp(val/127*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;const c=CTL[d.id];c&&c.filter&&c.filter.set(cen);}return;}
    if(press){if(/^smart/.test(act))d.cfxSmart();else if(/^type/.test(act))d.cfxCycle();}
@@ -1210,12 +1213,13 @@ function onMidi(e){
    }
    return;}
   if(ch>=7&&ch<=10){const d=ch<=8?A:B,sh=(ch===8||ch===10),grp=d1&0x70,i=d1&0x07;
-   if(grp===0x10||grp===0x50){if(press){d.padMode='padfx';d.ui();d.pfxDown(i);}else d.pfxUp(i);return;}
-   if(!press)return;
+   const padEl=()=>$$('.pad',d.el)[i];const flash=hold=>{const e=padEl();if(!e)return;e.classList.add('hit');if(!hold)setTimeout(()=>e.classList.toggle('hit',false),160);};
+   if(grp===0x10||grp===0x50){if(press){d.padMode='padfx';d.ui();flash(true);d.pfxDown(i);}else{const e=padEl();if(e)e.classList.toggle('hit',false);d.pfxUp(i);}return;}
+   if(!press)return;flash(false);
    if(grp===0x00){d.padMode='hot';if(sh){if(d.hot[i]!=null){d.hot[i]=null;ev('hotDel');d.ui();}}else d.hotPress(i);d.ui();return;}
    if(grp===0x20){d.padMode='jump';d.padPress(i);d.ui();return;}
    if(grp===0x60){d.padMode='loop';d.padPress(i);d.ui();return;}
-   if(grp===0x30){if(typeof playSample==='function')playSample(i,d);return;}
+   if(grp===0x30){d.padMode='samp';d.ui();if(typeof playSample==='function')playSample(i,d);return;}
    toast('KEYBOARD y KEY SHIFT no están disponibles en DECKS',1500);return;}
   if(ch===6){if(!press)return;
    if(d1===0x46)rbLoad(A);else if(d1===0x47)rbLoad(B);else if(d1===0x41||d1===0x42)rbToggleFocus();return;}
@@ -1270,7 +1274,7 @@ function midiModal(){
  <p class="mut" style="font-size:12px">¿Un botón no responde (por ejemplo SMART CFX o SMART FADER)? Con este panel abierto púlsalo y mira “Últimas señales”: ahí aparece el código exacto del botón, que sirve para añadirlo.</p>
  <h3>Asignar SMART CFX y la perilla CFX</h3>
  <p class="mut" style="font-size:12.5px;line-height:1.5">Pulsa <b>Aprender</b> y luego pulsa el botón (o gira la perilla) en la FLX4: DECKS memoriza ese mensaje. <b>SMART CFX</b> mezcla el filtro con el efecto de color elegido; el <b>tipo de CFX</b> cambia entre FILTRO, DUB ECO, SPACE, CRUSH y RUIDO.</p>
- <div id="mdLearn">${Object.keys(MLEARN).map(k=>{const q=Object.keys(MIDI.map).find(x=>MIDI.map[x]===k);return `<div class="kbRow"><span>${MLEARN[k]} <small class="mut">${MIDI.learn===k?'— esperando… toca el control':(q?'('+q.replace(':',' ').toUpperCase()+')':'(sin asignar)')}</small></span><button class="btn" data-learn="${k}">${MIDI.learn===k?'Cancelar':'Aprender'}</button>${q?`<button class="kbx" data-unlearn="${k}" title="Quitar">✕</button>`:''}</div>`;}).join('')}</div>
+ <div id="mdLearn">${Object.keys(MLEARN).map(k=>{const qs=Object.keys(MIDI.map).filter(x=>MIDI.map[x]===k),q=qs[0];return `<div class="kbRow"><span>${MLEARN[k]} <small class="mut">${MIDI.learn===k?'— esperando… toca el control':(q?'('+qs.map(x=>x.replace(':',' ').toUpperCase()).join(', ')+')':'(sin asignar)')}</small></span><button class="btn" data-learn="${k}">${MIDI.learn===k?'Cancelar':'Aprender'}</button>${q?`<button class="kbx" data-unlearn="${k}" title="Quitar">✕</button>`:''}</div>`;}).join('')}</div>
  <div class="brow"><button class="btn acc" id="mdRoute">🔊 Abrir salida de audio</button></div></div>`;
  m.classList.add('open');$('#mdRoute').onclick=()=>{m.classList.remove('open');if(window.ROUTE)ROUTE.open();};$('#mdGo').onclick=()=>midiInit(true);
  $$('[data-learn]',m).forEach(b=>b.onclick=()=>{MIDI.learn=MIDI.learn===b.dataset.learn?null:b.dataset.learn;midiModal();});

@@ -117,11 +117,9 @@ const DSPBindings={
 };
 
 class SmartCFXEngine{
- constructor(d){this.d=d;this.idx=clamp(LSget('dj_smart_preset_'+d.id,0),0,PRESETS.length-1);}
- get preset(){return PRESETS[this.idx];}
+ constructor(d){this.d=d;}
+ get preset(){return PRESETS[SMART.presetIdx];}
  apply(v){const d=this.d,bpm=d.bpm?d.effBpm():120;DSPBindings.apply(d,ParameterRouter.route(this.preset,v,bpm));BUS.emit('cfx:value',{id:d.id,v});}
- setPreset(i){this.idx=((i%PRESETS.length)+PRESETS.length)%PRESETS.length;LSset('dj_smart_preset_'+this.d.id,this.idx);this.apply(this.d.cfx.v);BUS.emit('cfx:preset',{id:this.d.id,preset:this.preset});}
- next(){this.setPreset(this.idx+1);}
 }
 
 /* ───────────── Smart Fader ───────────── */
@@ -197,7 +195,12 @@ const DeckStates={
 
 /* ───────────── API pública y UI ───────────── */
 const SMART={BUS,PRESETS,fader:new SmartFaderEngine(),transition:Transition,states:DeckStates,
- cfx(d){return d.sc||(d.sc=new SmartCFXEngine(d));}};
+ cfxOn:false,presetIdx:clamp(LSget('dj_smart_preset',0),0,PRESETS.length-1),   // SMART CFX es GENERAL: un solo interruptor y un solo preset para los dos decks
+ cfx(d){return d.sc||(d.sc=new SmartCFXEngine(d));},
+ setCfx(on){this.cfxOn=!!on;[A,B].forEach(d=>{d.cfx.smart=this.cfxOn;d.setFilter(d.cfx.v);d.cfxUi();});BUS.emit('cfx:smart',{on:this.cfxOn});},
+ toggleCfx(){this.setCfx(!this.cfxOn);toast(this.cfxOn?'SMART CFX activado · '+PRESETS[this.presetIdx].name+' (las perillas CFX de ambos canales mueven varios efectos a la vez)':'SMART CFX apagado',2400);},
+ setPreset(i){this.presetIdx=((i%PRESETS.length)+PRESETS.length)%PRESETS.length;LSset('dj_smart_preset',this.presetIdx);[A,B].forEach(d=>{d.setFilter(d.cfx.v);d.cfxUi();});BUS.emit('cfx:preset',{preset:PRESETS[this.presetIdx]});},
+ nextPreset(){this.setPreset(this.presetIdx+1);}};
 window.SMART=SMART;
 
 function sfUi(){
@@ -215,6 +218,30 @@ function mount(){
  sfUi();
 }
 BUS.on('fader:mode',sfUi);BUS.on('fader:beats',sfUi);BUS.on('fader:transition:start',sfUi);BUS.on('fader:transition:end',sfUi);BUS.on('fader:transition:cancel',sfUi);
-BUS.on('cfx:preset',e=>{const d=e.id==='A'?A:B;if(d)d.cfxUi();toast('SMART CFX '+e.id+': '+e.preset.name+' · '+e.preset.desc,2800);});
+BUS.on('cfx:preset',e=>{toast('SMART CFX: '+e.preset.name+' · '+e.preset.desc,2800);});
 setInterval(()=>{try{if(!A||!B)return;DeckStates.tick();mount();}catch(e){}},150);
+
+/* ───────────── Luces de la FLX4 y parpadeo del FX ───────────── */
+// Las luces de la FLX4 responden a la misma nota que envía cada botón: se devuelve el estado a las teclas aprendidas.
+const ledSent={};
+function sendKeys(act,on,force){
+ const M=window.PULSE&&PULSE._MIDI;if(!M||!M.outs||!M.outs.length)return;
+ Object.keys(M.map).forEach(k=>{if(M.map[k]!==act)return;const [st,d1]=k.split(':').map(x=>parseInt(x,16)),id=act+k;
+  if(ledSent[id]===on&&!force)return;ledSent[id]=on;M.outs.forEach(o=>{try{o.send([st,d1,on?0x7F:0]);}catch(e){}});});
+}
+let lastForce=0;
+function refLeds(){
+ const t=performance.now(),force=t-lastForce>3000;if(force)lastForce=t;
+ sendKeys('smart',SMART.cfxOn,force);sendKeys('sfader',SMART.fader.enabled,force);
+ // BEAT FX ON/OFF: parpadea al compás mientras el efecto está activo (en pantalla y en la FLX4)
+ const fb=document.getElementById('fxOn');let on=false;
+ if(typeof FX!=='undefined'&&FX.on){
+  const ref=[A,B].find(d=>d.loaded&&d.playing&&d.bpm);
+  const ph=ref?ref.phase():((t/500)%1);on=ph<0.5;
+  if(fb)fb.classList.toggle('dim',!on);
+ }else if(fb)fb.classList.toggle('dim',false);
+ const M=window.PULSE&&PULSE._MIDI;
+ if(M&&M.outs&&M.outs.length){const on2=(typeof FX!=='undefined'&&FX.on)?on:false;if(ledSent.fx!==on2||force){ledSent.fx=on2;M.outs.forEach(o=>{try{o.send([0x94,0x47,on2?0x7F:0]);o.send([0x95,0x47,on2?0x7F:0]);}catch(e){}});}}
+}
+setInterval(()=>{try{if(A&&B)refLeds();}catch(e){}},80);
 })();

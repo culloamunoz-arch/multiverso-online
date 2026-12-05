@@ -605,8 +605,8 @@ class Deck{
   if(!this.scratching){this.scratching=true;this._scrubOwn=true;this.scrTarget=this.posEst();this.send({t:'scr',on:true,r:0});}
   this.scrTarget=clamp(this.scrTarget+delta,0,this.len-4);
   clearTimeout(this._st);this._st=setTimeout(()=>{if(this._scrubOwn&&!this.touching){this._scrubOwn=false;this.scratching=false;this.send({t:'scr',on:false});}},140);}
- cfxCycle(){const cx=this.cfx;if(cx.smart&&window.SMART){SMART.cfx(this).next();return;}cx.type=(cx.type+1)%CFXN.length;this.setFilter(cx.v);this.cfxUi();ev('cfxType'+this.id);}
- cfxSmart(){const cx=this.cfx;cx.smart=!cx.smart;this.setFilter(cx.v);this.cfxUi();ev('cfxSmart'+this.id);toast(`CFX ${this.id}: SMART ${cx.smart?'activado · '+SMART.cfx(this).preset.name+' (el botón de arriba cambia de preset)':'apagado'}`,2000);}
+ cfxCycle(){const cx=this.cfx;if(cx.smart&&window.SMART){SMART.nextPreset();return;}cx.type=(cx.type+1)%CFXN.length;this.setFilter(cx.v);this.cfxUi();ev('cfxType'+this.id);}
+ cfxSmart(){if(window.SMART){SMART.toggleCfx();return;}const cx=this.cfx;cx.smart=!cx.smart;this.setFilter(cx.v);this.cfxUi();ev('cfxSmart'+this.id);toast(`CFX ${this.id}: SMART ${cx.smart?'activado · '+SMART.cfx(this).preset.name+' (el botón de arriba cambia de preset)':'apagado'}`,2000);}
  cfxUi(){const ch=$(`.ch[data-id=${this.id}]`);if(!ch)return;const t=$('.cfxt',ch),m=$('.cfxs',ch);if(t){if(this.cfx.smart&&window.SMART){t.textContent=SMART.cfx(this).preset.name;t.classList.add('on');}else{t.textContent=CFXN[this.cfx.type];t.classList.toggle('on',this.cfx.type>0);}}if(m)m.classList.toggle('on',this.cfx.smart);}
  async loadBuffer(buf,meta){
   this.playing=false;this.send({t:'play',v:false,hard:true});
