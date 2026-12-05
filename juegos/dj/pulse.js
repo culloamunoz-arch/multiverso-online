@@ -181,9 +181,17 @@ function err(type){
 
 /* ---------- SESIÓN / INFORME ---------- */
 const SES={active:false,base:null,last:null};
+/* historial de informes: se guarda en este equipo (los 100 más recientes) */
+const reports=()=>LS.get('dj_pulse_reports',[]).map(r=>({...r,date:new Date(r.date)}));
+function saveReport(r){const L=LS.get('dj_pulse_reports',[]);L.unshift(r);LS.set('dj_pulse_reports',L.slice(0,100));}
+SES.last=reports()[0]||null;
+// si se cierra la app sin tocar "Terminar", la sesión (de 2 minutos o más) igual queda en el historial
+addEventListener('pagehide',()=>{if(SES.active&&T()-SES.base.t>=120){try{saveReport(buildReport(SES.base,'Informe de la sesión'));}catch(e){console.warn(e);}SES.active=false;}});
+function histCard(){const L=reports(),v=(r,k)=>{const x=r.tech.find(t=>t[0].startsWith(k));return x?x[1]:'—';};
+ return `<div class="card"><h4>🗂 Historial de informes <small class="mut">(${L.length})</small></h4>${L.length?L.map((r,i)=>`<div class="kbRow"><span>${r.date.toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'short'})}<br><small class="mut">${fmt(r.dur)} · en fase ${esc(v(r,'Tiempo en fase'))} · tempo ${esc(v(r,'Precisión BPM'))} · cambios de graves ${esc(v(r,'Intercambios'))}</small></span><button class="btn" data-rep="${i}">Ver</button><button class="kbx" data-repdel="${i}" title="Borrar este informe">✕</button></div>`).join(''):'<p class="mut">Aquí quedarán tus informes al terminar cada sesión.</p>'}</div>`;}
 function snap(){const o={};for(const k in C){if(k==='trans')continue;o[k]=typeof C[k]==='object'?{...C[k]}:C[k];}o.transN=C.trans.length;o.setN=SETLOG.length;o.t=T();return o;}
 function startSession(quiet){SES.active=true;SES.base=snap();if(!quiet)toast('Sesión de práctica iniciada',1400);}
-function endSession(){if(!SES.active)return;const r=buildReport(SES.base,'Informe de la sesión');SES.last=r;SES.active=false;SES.base=null;openReport(r);}
+function endSession(){if(!SES.active)return;const r=buildReport(SES.base,'Informe de la sesión');SES.last=r;SES.active=false;SES.base=null;saveReport(r);openReport(r);}
 function buildReport(base,title){
  const d=k=>C[k]-(base[k]||0),de=k=>C.err[k]-(base.err[k]||0),tr=C.trans.slice(base.transN),sl=SETLOG.slice(base.setN);
  const dur=T()-base.t,tB=d('tBoth'),tP=d('tPhase'),phasePct=tB>3?tP/tB*100:null,bpmAcc=tB>3?d('bpmErr')/tB:null;
@@ -1071,11 +1079,14 @@ function renderTab(){
   <p class="mut" style="font-size:12.5px">Ganas XP por mezclas armónicas, fase sostenida, intercambio de graves, entradas en frase, mezclas sin SYNC, lecciones y prácticas completadas.</p></div>
   <div class="st" style="margin-bottom:10px"><div><small>Lecciones</small><b>${dl}/${nl}</b></div><div><small>Prácticas dominadas</small><b>${db}/${DRILLS.length}</b></div><div><small>Transiciones (sesión actual)</small><b>${SES.base?C.trans.length-SES.base.transN:0}</b></div><div><small>Criterio</small><b>${QZ.ok}/${QZ.n}</b></div></div>
   <div class="card"><h4>📋 Sesión de práctica</h4><p class="mut" style="font-size:13px">La sesión empieza sola al dar PLAY. Al terminarla recibes el informe técnico y musical.</p><div class="brow">${SES.active?'<button class="btn acc" id="prEnd">■ Terminar y ver informe</button>':'<button class="btn acc" id="prStart">▶ Iniciar sesión</button>'}${SES.last?'<button class="btn" id="prLast">Ver último informe</button>':''}</div></div>
+  ${histCard()}
   <div class="card"><h4>Últimas recompensas</h4><div class="slog">${XPd.log.length?XPd.log.slice(0,12).map(x=>`<div><span>${esc(x[2])}</span><span class="mono">+${x[1]}</span></div>`).join(''):'<p class="mut">Todavía no ganas XP.</p>'}</div></div>
   <div class="brow"><button class="btn" id="prReset">Reiniciar progreso Pulse</button></div>`;
   if($('#prEnd'))$('#prEnd').onclick=()=>{closeHub();endSession();};
   if($('#prStart'))$('#prStart').onclick=()=>{startSession();renderTab();};
   if($('#prLast'))$('#prLast').onclick=()=>{closeHub();openReport(SES.last);};
+  b.querySelectorAll('[data-rep]').forEach(x=>x.onclick=()=>{const r=reports()[+x.dataset.rep];if(r){closeHub();openReport(r);}});
+  b.querySelectorAll('[data-repdel]').forEach(x=>x.onclick=()=>{if(x.dataset.c!=='1'){x.dataset.c='1';x.textContent='¿Borrar?';setTimeout(()=>{x.dataset.c='';x.textContent='✕';},3000);return;}const L=LS.get('dj_pulse_reports',[]);L.splice(+x.dataset.repdel,1);LS.set('dj_pulse_reports',L);SES.last=reports()[0]||null;renderTab();});
   $('#prReset').onclick=e=>{const x=e.target;if(x.dataset.c!=='1'){x.dataset.c='1';x.textContent='Toca de nuevo para confirmar';setTimeout(()=>{x.dataset.c='';x.textContent='Reiniciar progreso Pulse';},3000);return;}
    XPd={xp:0,log:[]};STATS={err:{}};BEST={};QZ={ok:0,n:0};['dj_pulse_xp','dj_pulse_stats','dj_pulse_best','dj_pulse_quiz'].forEach(k=>LS.set(k,k==='dj_pulse_xp'?XPd:k==='dj_pulse_stats'?STATS:k==='dj_pulse_quiz'?QZ:{}));renderTab();};
  }
