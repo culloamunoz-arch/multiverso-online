@@ -281,7 +281,7 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
  <b>Pads (8) con 4 modos</b>, como en la DDJ-FLX4:<br>
  • <b>HOT CUE:</b> toca para guardar/saltar; SHIFT + pad (o mantener 1 s) borra.<br>
  • <b>PAD FX:</b> efectos mientras mantienes el pad: roll de 1/4, 1/2, 1 y 2 beats, eco, reverb, flanger y filtro.<br>
- • <b>BEAT LOOP</b> (SHIFT + BEAT JUMP): repite 1/4, 1/2, 1, 2, 4, 8, 16 o 32 beats; toca de nuevo para salir.<br>
+ • <b>BEAT LOOP</b> (SHIFT + BEAT JUMP): repite 1/4, 1/2, 1, 2, 4, 8, 16 o 32 beats; toca de nuevo para avanzar el loop (SHIFT + pad lo retrocede); sal con 4 BEAT/EXIT.<br>
  • <b>BEAT JUMP:</b> salta atrás/adelante 1, 2, 4 u 8 beats.<br>
  • <b>SAMPLER:</b> 8 sonidos (bombo, caja, clap, hat, bocina, sirena, láser, subida).<br>
  <b>SHIFT</b> (mantener): SHIFT + CUE = ir al inicio del tema · SHIFT + PLAY = volver al cue y detener · SHIFT + tocar el disco = búsqueda rápida.<br>
@@ -656,7 +656,9 @@ class Deck{
  hotPress(i){if(!this.loaded)return;if(this.hot[i]==null){this.hot[i]=this.quantize(this.posEst());ev('hotSet');}else{this.seek(this.hot[i]);ev('hotJump');}this.ui();}
  loopPress(n){
   if(!this.loaded)return;
-  if(this.loop&&this.loop.n===n){this.loop=null;this.send({t:'loop',s:-1,e:-1});ev('loopExit');this.ui();return;}
+  // mismo pad con el loop activo: el loop avanza su propio largo; con SHIFT retrocede (se sale con 4 BEAT/EXIT)
+  if(this.loop&&this.loop.n===n&&!this.loop.roll){const L=this.loop,len=L.e-L.s,d=SHIFT[this.id]?-len:len,p=this.posEst();if(L.s+d<0||L.e+d>this.len-2)return toast('No queda pista para '+(d<0?'retroceder':'avanzar'),900);
+   this.loop={n,s:L.s+d,e:L.e+d};this.send({t:'loop',s:this.loop.s,e:this.loop.e});this.seek(clamp(p,L.s,L.e)+d);ev('loopMove');this.ui();return;}
   if(!this.bpm)return toast('Primero se necesita el BPM');
   const bl=this.beatLen(),fb=this.firstBeat*this.sr,p=this.posEst();let k=Math.floor((p-fb)/bl+1e-6);let s=fb+k*bl;if(s<0)s+=bl;
   this.loop={n,s,e:s+n*bl};this.send({t:'loop',s:this.loop.s,e:this.loop.e});ev('loop'+n);this.ui();
@@ -1154,7 +1156,7 @@ const LESSONS=[
    {t:'En el modo HOT CUE de cualquier deck, toca un pad vacío para guardar un hot cue.',ok:()=>E('hotSet')>0},
    {t:'Deja avanzar el tema y toca ese pad otra vez para saltar.',ok:()=>E('hotJump')>0},
    {t:'Toca 4 BEAT/EXIT (arriba del disco), o mantén SHIFT + BEAT JUMP para pasar a BEAT LOOP y toca el pad “4”.',ok:()=>E('loop4')>0},
-   {t:'Sal del loop tocando el mismo pad.',ok:()=>E('loopExit')>0},
+   {t:'Sal del loop con 4 BEAT/EXIT (tocar el mismo pad mueve el loop hacia adelante).',ok:()=>E('loopExit')>0},
    {t:'Vuelve a HOT CUE y borra un hot cue: mantén el pad 1 segundo (o SHIFT + pad).',ok:()=>E('hotDel')>0},
   ],tip:'Uso típico: si el tema que sale se acaba antes de que el nuevo esté listo, pon un loop de 8 en el que sale y tómate tu tiempo.'},
  {t:'Scratch básico',d:'El “baby scratch”',
