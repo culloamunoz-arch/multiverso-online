@@ -1,0 +1,36 @@
+# Compila la prueba nativa de CoreAudio (flx4-probe) y la publica en Releases (como pre-lanzamiento).
+# Se lanza a mano o al subir cambios en juegos/dj/desktop/probe.
+name: Prueba CoreAudio FLX4
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/flx4-probe-**']
+    paths: ['juegos/dj/desktop/probe/**', '.github/workflows/flx4-probe.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar (universal arm64 + x86_64)
+        working-directory: juegos/dj/desktop/probe
+        run: |
+          clang -O2 -Wall -arch arm64 -arch x86_64 -framework CoreAudio -framework AudioToolbox -framework CoreFoundation -o flx4-probe flx4-probe.c
+          codesign -s - --force flx4-probe
+          file flx4-probe
+          mkdir -p out && cp flx4-probe README.md out/
+          (cd out && zip -r ../flx4-probe.zip .)
+      - name: Publicar en Releases
+        working-directory: juegos/dj/desktop/probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="flx4-probe-$(date +%Y%m%d-%H%M)"
+          gh release create "$TAG" flx4-probe.zip --prerelease \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Prueba CoreAudio FLX4 ($TAG)" \
+            --notes "Herramienta de diagnóstico para Mac (no es DECKS). Ver README dentro del zip."
