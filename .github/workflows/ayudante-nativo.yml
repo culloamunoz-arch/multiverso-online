@@ -1,0 +1,18 @@
+# Comprueba que el ayudante nativo de audífonos (decks-hp, CoreAudio) compila en macOS.
+name: Ayudante nativo (compilación)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['juegos/dj/desktop/native/**', '.github/workflows/ayudante-nativo.yml']
+
+jobs:
+  compilar:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: juegos/dj/desktop/native
+        run: |
+          clang -O2 -Wall -Wextra -arch arm64 -arch x86_64 -framework CoreAudio -framework CoreFoundation -o decks-hp decks-hp.c
+          codesign -s - --force decks-hp
+          file decks-hp

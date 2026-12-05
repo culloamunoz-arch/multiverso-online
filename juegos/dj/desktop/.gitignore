@@ -1,3 +1,5 @@
 node_modules/
 app/
 dist/
+
+native/decks-hp

@@ -17,6 +17,7 @@ const R={
  phMix:LSget('dj_route_phmix','soft'),   // 'soft' = mezcla por software · 'cue' = solo pre-escucha (la perilla MIX de la FLX4 mezcla)
  sink:LSget('dj_route_sink',''),
  sinkLabel:LSget('dj_route_sinklabel',''),
+ nat:null,natNode:null,natOn:false,
  hpSink:LSget('dj_route_hpsink',''),hpLabel:LSget('dj_route_hplabel',''),hpDest:null,hpEl:null,
  devs:[],labelsOK:false,g:null,err:'',lastEffective:'stereo'
 };
@@ -58,13 +59,16 @@ function init(){
   if(R.sink&&R.devs.some(d=>d.deviceId===R.sink)){try{await c.setSinkId(R.sink);}catch(e){R.sink='';}}
   else if(R.sink){R.sink='';R.sinkLabel='';}
   apply();
+  if(R.mode==='native'&&NAT()){await natStart();apply();}
   postReload();
  });
  apply();
 }
 function canFlx4(){try{return ctx.destination.maxChannelCount>=4;}catch(e){return false;}}
+function NAT(){return window.DECKSNATIVE||null;}
 function hpOut(){return !!(R.hpDest&&typeof HTMLMediaElement!=='undefined'&&typeof HTMLMediaElement.prototype.setSinkId==='function');}
 function effective(){
+ if(R.mode==='native')return(NAT()&&R.nat&&R.nat.ok)?'native':'stereo';
  if(R.mode==='dual')return(hpOut()&&R.hpSink)?'dual':'stereo';
  // Si la salida tiene 4 canales y no elegiste otro modo a mano, usar 4 canales solo (monitores 1-2, audífonos 3-4)
  const m=(R.mode==='flx4'||(R.mode==null&&canFlx4()))?'flx4':((typeof SET!=='undefined'&&SET.split)?'split':'stereo');
@@ -82,7 +86,7 @@ function apply(){
  const m=effective();R.lastEffective=m;
  const vol=Math.min(1,HP.vol*1.4),mixCue=Math.min(1,2*(1-HP.mix)),mixMst=Math.min(1,2*HP.mix); // izquierda = CUE, derecha = MASTER (igual que la perilla MIX de la FLX4)
  // modo estéreo / dividido (cadena original)
- outNormal.gain.value=(m==='stereo'||m==='dual')?1:0;
+ outNormal.gain.value=(m==='stereo'||m==='dual'||m==='native')?1:0;
  splitG.gain.value=m==='split'?1:0;
  monoM.gain.value=mixMst*vol;cueMono.gain.value=mixCue*vol;
  // modo 4 canales
@@ -99,6 +103,8 @@ function apply(){
    R.hpEl.setSinkId(R.hpSink).then(()=>R.hpEl.play()).catch(e=>{R.err='No pude usar esa salida para los audífonos: '+(e&&e.message||e);if($('#mRoute.open'))render();});
   }else{try{g.hp.disconnect(R.hpDest);}catch(e){}if(R.hpEl)R.hpEl.pause();}
  }
+ if(R.natNode){if(m==='native'){try{g.hp.connect(R.natNode);}catch(e){}}else{try{g.hp.disconnect(R.natNode);}catch(e){}}}
+ R.natOn=(m==='native');
  try{g.out.disconnect();}catch(e){}
  if(m==='flx4'){setDest(4);g.out.connect(ctx.destination);g.out.gain.value=1;}
  else{g.out.gain.value=0;setDest(2);}
@@ -183,7 +189,8 @@ function diag(){
  const md=window.PULSE&&PULSE._MIDI;
  if(md){/conectada/.test(md.status)?ok('FLX4 por MIDI (controles)','Conectada: perillas, faders y pads responden.'):warn('FLX4 por MIDI (controles)',md.status||'Sin conectar');}
  const m=R.lastEffective;
- if(m==='flx4'||m==='dual'||m==='split')ok('CUE por canal','Listo: el botón 🎧 CUE de cada canal se escucha en los audífonos ('+({flx4:'canales 3-4 de la FLX4',dual:'salida de audífonos elegida',split:'canal derecho'}[m])+').');
+ if(NAT())(R.nat&&R.nat.ok)?ok('Puente nativo de audífonos','Activo: '+R.nat.msg):warn('Puente nativo de audífonos',R.nat?R.nat.msg:'Disponible en esta app (no activado todavía). Pulsa “Arreglar automáticamente”.');
+ if(m==='flx4'||m==='dual'||m==='split'||m==='native')ok('CUE por canal','Listo: el botón 🎧 CUE de cada canal se escucha en los audífonos ('+({flx4:'canales 3-4 de la FLX4',dual:'salida de audífonos elegida',split:'canal derecho',native:'canales 3-4 de la FLX4 por el puente nativo'}[m])+').');
  else warn('CUE por canal','Ahora DECKS solo manda 2 canales a la salida. Si en los audífonos oyes el master, lo hace la propia FLX4 (botón MASTER CUE), no DECKS: el CUE de cada canal no tiene por dónde salir. Pulsa “Arreglar automáticamente”.');
  if(R.mode==='flx4'&&m!=='flx4')bad('Modo 4 canales no disponible','Pediste monitores 1-2 + audífonos 3-4, pero la salida actual solo tiene '+n+' canales. Por ahora todo sale por estéreo.');
  else if(R.mode==='dual'&&m!=='dual')warn('Audífonos por otra salida','Elige abajo el dispositivo para los audífonos.');
@@ -215,7 +222,7 @@ function render(){
  const sel=ctx&&ctx.sinkId&&typeof ctx.sinkId==='string'?ctx.sinkId:'';
  const opts=[`<option value="">Salida predeterminada del sistema</option>`].concat(R.devs.filter(d=>d.deviceId!=='default'&&d.deviceId!=='communications').map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===sel?'selected':''}>${esc(d.label||('Salida '+(i+1)))}</option>`)).join('');
  const icon={ok:'✅',warn:'⚠️',bad:'❌'};
- const cur=(R.mode==='flx4'||R.mode==='dual')?R.mode:(typeof SET!=='undefined'&&SET.split?'split':'stereo');
+ const cur=(R.mode==='flx4'||R.mode==='dual'||R.mode==='native')?R.mode:(typeof SET!=='undefined'&&SET.split?'split':'stereo');
  const mode=(k,t,d,dis)=>`<label class="rmM ${eff===k||(cur===k)?'on':''} ${dis?'dis':''}"><input type="radio" name="rmMode" value="${k}" ${cur===k?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`;
  m.innerHTML=`<div class="mbox"><h2>🔊 Salida de audio<button class="x" data-close>✕</button></h2>
  <p class="mut" style="font-size:13px;margin-top:0">Aquí eliges por dónde suena DECKS: los <b>monitores</b> (parlantes) y tus <b>audífonos</b>. Con la DDJ-FLX4 conectada por USB, la salida master va por los canales 1-2 y los audífonos por los 3-4.</p>
@@ -231,6 +238,7 @@ function render(){
  ${mode('stereo','Estéreo normal','Todo por la salida elegida. Sin audífonos separados.',false)}
  ${mode('split','Audífonos divididos (cualquier tarjeta estéreo)','Izquierda = mezcla que escucha el público, derecha = pre-escucha. Úsalo con unos audífonos conectados a la misma salida (cable en Y).',false)}
  ${mode('flx4','DDJ-FLX4 / interfaz de 4 canales','Monitores = canales 1-2 · Audífonos = canales 3-4. '+(n>=4?'✔ Tu salida tiene '+n+' canales.':'⚠ Tu salida actual solo tiene '+n+' canales.'),false)}
+ ${NAT()?mode('native','Audífonos por el puente nativo (canales 3-4 de la FLX4)','Los monitores salen por la salida elegida y el CUE por canal va a los canales 3-4 de la FLX4 con un ayudante nativo de CoreAudio. Sirve cuando el navegador solo abre 2 canales de la FLX4. '+(R.nat?(R.nat.ok?'✔ '+esc(R.nat.msg):'⚠ '+esc(R.nat.msg)):''),false):''}
  ${mode('dual','Audífonos por otra salida (jack del Mac, Bluetooth u otra tarjeta)','Los monitores salen por la salida elegida (la FLX4) y los audífonos por otro dispositivo. Sirve cuando la FLX4 solo abre 2 canales. La pre-escucha llega con un poco de retraso, normal para escuchar un tema antes de mezclarlo.',false)}
  <div id="rmHp" style="${R.mode==='dual'?'':'display:none'};margin:-2px 0 8px"><select class="in" id="rmHpSel">${[`<option value="">— elige la salida de audífonos —</option>`].concat(R.devs.filter(d=>d.deviceId!=='communications'&&d.deviceId!==sel).map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===R.hpSink?'selected':''}>${esc(d.label||('Salida '+(i+1)))}</option>`)).join('')}</select>${hpOut()?'':'<small class="mut">Este navegador no permite elegir una segunda salida.</small>'}</div>
  <div id="rmPh" style="${R.mode==='flx4'?'':'display:none'}"><label class="tg" style="border:none"><span>Audífonos en 4 canales<small>“Mezcla por software”: el control HP MIX de DECKS (o la perilla MIX de la FLX4 por MIDI) mezcla master y pre-escucha. “Solo pre-escucha”: sale únicamente el canal con 🎧 CUE, y la mezcla la hace la propia FLX4.</small></span><select id="rmPhSel" class="in" style="width:auto"><option value="soft" ${R.phMix==='soft'?'selected':''}>Mezcla por software</option><option value="cue" ${R.phMix==='cue'?'selected':''}>Solo pre-escucha</option></select></label></div>
@@ -254,14 +262,34 @@ function render(){
  $$('[data-t]',m).forEach(b=>b.onclick=()=>tone(b.dataset.t,+b.dataset.p));
  cancelAnimationFrame(liveRaf);liveLoop();
 }
-function setMode(k){
+async function setMode(k){
  R.mode=k;LSset('dj_route_mode',k);
+ if(k==='native'){const r=await natStart();if(!r.ok)toast('Puente nativo: '+r.msg,4200);}
+ else if(R.nat)await natStop();
  if(typeof SET!=='undefined'){SET.split=(k==='split');if(typeof saveSet==='function')saveSet();if(typeof syncSettingsUI==='function')syncSettingsUI();}
  apply();render();
  if(k==='dual'&&!R.hpSink)toast('Elige abajo la salida para los audífonos.',3000);
  if(k==='flx4'&&!canFlx4())toast('Tu salida actual solo tiene 2 canales. Elige la FLX4 en el paso 1.',3600);
 }
 async function open(){await listDevices();render();}
+
+/* ---------- puente nativo de audífonos (solo app de Mac): CUE a los canales 3-4 de la FLX4 ---------- */
+async function natStart(){
+ if(!NAT())return{ok:false,msg:'Solo disponible en la app de Mac.'};
+ let r;try{r=await NAT().hpStart({device:'FLX4',firstChannel:2,rate:ctx.sampleRate});}catch(e){r={ok:false,msg:String(e&&e.message||e)};}
+ R.nat=r;if(!r.ok)return r;
+ if(!R.natNode){
+  const code="class P extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;}process(i){const x=i[0];if(!x||!x.length)return true;const L=x[0],Rr=x[1]||x[0];for(let k=0;k<L.length;k++){this.b[this.n++]=L[k];this.b[this.n++]=Rr[k];if(this.n>=this.b.length){const o=this.b.slice();this.port.postMessage(o,[o.buffer]);this.n=0;}}return true;}}registerProcessor('hp-cap',P);";
+  try{
+   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
+   const n=new AudioWorkletNode(ctx,'hp-cap',{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'explicit',outputChannelCount:[1]});
+   const z=ctx.createGain();z.gain.value=0;n.connect(z);z.connect(ctx.destination);
+   n.port.onmessage=e=>{if(R.natOn&&NAT())NAT().hpWrite(e.data);};R.natNode=n;
+  }catch(e){R.nat={ok:false,msg:'No pude crear el captador de audio: '+(e&&e.message||e)};return R.nat;}
+ }
+ return r;
+}
+async function natStop(){if(NAT()&&R.nat){try{await NAT().hpStop();}catch(e){}}R.nat=null;R.natOn=false;}
 
 /* ---------- arreglo automático y diagnóstico copiable ---------- */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -298,6 +326,11 @@ async function autoFix(){
    if(cur!==flx.deviceId){if(await setSink(flx.deviceId,flx.label))L(true,'Elegí «'+flx.label+'» como salida.');else{L(false,R.err||'No pude elegir la FLX4.');}}
    else L(true,'La FLX4 ya es la salida elegida.');
    if(canFlx4()){setMode('flx4');R.phMix='soft';LSset('dj_route_phmix','soft');apply();L(true,'FLX4 con 4 canales: monitores 1-2 y audífonos 3-4. El CUE por canal sale por el jack de audífonos de la FLX4.');fixKnobs(L);}
+   else if(NAT()){
+    await setMode('native');
+    if(R.nat&&R.nat.ok){L(true,'Chromium solo abre 2 canales de la FLX4, así que activé el puente nativo: monitores 1-2 por el navegador y audífonos (CUE por canal) en los canales 3-4 de la FLX4. '+R.nat.msg);fixKnobs(L);}
+    else{L(false,'El puente nativo no arrancó: '+(R.nat?R.nat.msg:'sin respuesta'));useDual(L);}
+   }
    else if(!LSget('dj_route_fixed',0)){
     LSset('dj_route_fixed',1);LSset('dj_route_autofix',1);
     L(true,'Reabriendo el audio directamente en la FLX4 para pedirle sus 4 canales… (se vacían las pistas cargadas)');render();toast('🔁 Reiniciando el audio…',1500);setTimeout(()=>location.reload(),1200);return;}
@@ -324,6 +357,7 @@ function diagText(){
   'Modo elegido: '+R.mode+' · modo efectivo: '+R.lastEffective+' · mezcla de audífonos: '+R.phMix,
   'HP MIX: '+(typeof HP!=='undefined'?HP.mix.toFixed(2)+' · HP VOL: '+HP.vol.toFixed(2):'?'),
   'Audífonos por otra salida: '+(R.hpLabel||'—'),
+  'Puente nativo: '+(NAT()?(R.nat?(R.nat.ok?'activo · ':'falló · ')+R.nat.msg:'disponible, sin activar'):'no disponible'),
   'Salidas de audio: '+(R.devs.map(d=>d.label||d.deviceId).join(' | ')||'—'),
   'MIDI: '+(md?md.status:'—'),'',...diag().map(x=>'['+x.s+'] '+x.t+': '+x.d)];
  return L.join('\n');

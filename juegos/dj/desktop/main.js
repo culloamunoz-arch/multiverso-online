@@ -1,4 +1,5 @@
-const {app,BrowserWindow,protocol,net,session,shell,Menu}=require('electron');
+const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain}=require('electron');
+const {spawn}=require('child_process');const fs=require('fs');
 const path=require('path');const {pathToFileURL}=require('url');
 
 // Esquema propio "app://" = contexto seguro (necesario para Web MIDI y audio)
@@ -12,12 +13,40 @@ function createWindow(){
   const w=new BrowserWindow({
     width:1480,height:920,minWidth:1000,minHeight:640,backgroundColor:'#0e0f12',
     title:'DECKS · Escuela DJ',
-    webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true}
+    webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}
   });
   w.loadURL('app://decks/index.html');
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return{action:'deny'};});
   return w;
 }
+
+/* ---- puente nativo de audífonos: lanza decks-hp y le pasa el audio por stdin ---- */
+let hp=null;
+function helperPath(){
+  if(process.env.DECKS_HP_HELPER)return process.env.DECKS_HP_HELPER;
+  const p=app.isPackaged?path.join(process.resourcesPath,'decks-hp'):path.join(__dirname,'native','decks-hp');
+  return fs.existsSync(p)?p:null;
+}
+function hpKill(){if(hp){try{hp.stdin.end();hp.kill();}catch(e){}hp=null;}}
+ipcMain.handle('hp:start',(e,o)=>new Promise(res=>{
+  hpKill();const bin=helperPath();
+  if(!bin)return res({ok:false,msg:'No encuentro el ayudante nativo (decks-hp) en esta instalación.'});
+  const args=[String((o&&o.device)||'FLX4'),String(o&&o.firstChannel!=null?o.firstChannel:2),String(Math.round((o&&o.rate)||48000))];
+  let c;try{c=spawn(bin,args,{stdio:['pipe','ignore','pipe']});}catch(err){return res({ok:false,msg:String(err)});}
+  hp=c;let done=false,buf='';
+  const fin=r=>{if(!done){done=true;res(r);}};
+  c.stderr.on('data',d=>{buf+=d;const m=/READY(.*)/.exec(buf),er=/ERROR(.*)/.exec(buf);if(m)fin({ok:true,msg:m[1].trim()});else if(er)fin({ok:false,msg:er[1].trim()});});
+  c.on('exit',code=>{fin({ok:false,msg:'El ayudante terminó (código '+code+'). '+buf.trim()});if(hp===c)hp=null;});
+  c.on('error',err=>fin({ok:false,msg:String(err)}));
+  c.stdin.on('error',()=>{});
+  setTimeout(()=>fin({ok:false,msg:'El ayudante nativo no respondió.'}),4000);
+}));
+ipcMain.on('hp:data',(e,b)=>{
+  if(!hp||!hp.stdin.writable||hp.stdin.writableLength>400000)return;
+  hp.stdin.write(b instanceof ArrayBuffer?Buffer.from(b):Buffer.from(b.buffer,b.byteOffset,b.byteLength));
+});
+ipcMain.handle('hp:stop',()=>{hpKill();return true;});
+app.on('before-quit',hpKill);
 
 app.whenReady().then(()=>{
   protocol.handle('app',req=>{

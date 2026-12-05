@@ -19,6 +19,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Compilar el ayudante nativo de audífonos (CoreAudio)
+        run: |
+          clang -O2 -Wall -arch arm64 -arch x86_64 -framework CoreAudio -framework CoreFoundation -o native/decks-hp native/decks-hp.c
+          codesign -s - --force native/decks-hp
+          file native/decks-hp
       - run: npm install --no-audit --no-fund
       - run: npm run dist
         env:
