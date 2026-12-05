@@ -58,6 +58,7 @@ function init(){
   if(R.sink&&R.devs.some(d=>d.deviceId===R.sink)){try{await c.setSinkId(R.sink);}catch(e){R.sink='';}}
   else if(R.sink){R.sink='';R.sinkLabel='';}
   apply();
+  postReload();
  });
  apply();
 }
@@ -182,6 +183,8 @@ function diag(){
  const md=window.PULSE&&PULSE._MIDI;
  if(md){/conectada/.test(md.status)?ok('FLX4 por MIDI (controles)','Conectada: perillas, faders y pads responden.'):warn('FLX4 por MIDI (controles)',md.status||'Sin conectar');}
  const m=R.lastEffective;
+ if(m==='flx4'||m==='dual'||m==='split')ok('CUE por canal','Listo: el botón 🎧 CUE de cada canal se escucha en los audífonos ('+({flx4:'canales 3-4 de la FLX4',dual:'salida de audífonos elegida',split:'canal derecho'}[m])+').');
+ else warn('CUE por canal','Ahora DECKS solo manda 2 canales a la salida. Si en los audífonos oyes el master, lo hace la propia FLX4 (botón MASTER CUE), no DECKS: el CUE de cada canal no tiene por dónde salir. Pulsa “Arreglar automáticamente”.');
  if(R.mode==='flx4'&&m!=='flx4')bad('Modo 4 canales no disponible','Pediste monitores 1-2 + audífonos 3-4, pero la salida actual solo tiene '+n+' canales. Por ahora todo sale por estéreo.');
  else if(R.mode==='dual'&&m!=='dual')warn('Audífonos por otra salida','Elige abajo el dispositivo para los audífonos.');
  else ok('Modo activo',{dual:'Monitores por la salida elegida · audífonos por otra salida: '+(R.hpLabel||'—'),stereo:'Estéreo normal (sin audífonos separados)',split:'Audífonos divididos: izquierda = mezcla, derecha = pre-escucha',flx4:'4 canales: monitores = 1-2, audífonos = 3-4'}[m]);
@@ -217,6 +220,8 @@ function render(){
  m.innerHTML=`<div class="mbox"><h2>🔊 Salida de audio<button class="x" data-close>✕</button></h2>
  <p class="mut" style="font-size:13px;margin-top:0">Aquí eliges por dónde suena DECKS: los <b>monitores</b> (parlantes) y tus <b>audífonos</b>. Con la DDJ-FLX4 conectada por USB, la salida master va por los canales 1-2 y los audífonos por los 3-4.</p>
  <h3>Diagnóstico</h3>
+ <div class="brow"><button class="btn pri" id="rmFix">🛠 Arreglar automáticamente</button><button class="btn" id="rmCopy">📋 Copiar diagnóstico</button></div>
+ ${R.fixLog&&R.fixLog.length?`<div class="rmDiag">${R.fixLog.map(x=>`<div class="rmD ${x.ok?'ok':'warn'}"><span>${x.ok?'✅':'⚠️'}</span><span><b>${esc(x.t)}</b></span></div>`).join('')}</div>`:''}
  <div class="rmDiag">${diag().map(x=>`<div class="rmD ${x.s}"><span>${icon[x.s]}</span><span><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></div>`).join('')}</div>
  <h3>1 · Dispositivo de salida</h3>
  <select class="in" id="rmSink" ${sinkSupported()?'':'disabled'}>${opts}</select>
@@ -240,6 +245,7 @@ function render(){
  </div>`;
  m.classList.add('open');
  $('#rmSink',m).onchange=async e=>{const o=e.target.selectedOptions[0];await setSink(e.target.value,o&&o.value?o.textContent:'');render();};
+ $('#rmFix',m).onclick=autoFix;$('#rmCopy',m).onclick=copyDiag;
  $('#rmPick',m).onclick=pickOutput;$('#rmRef',m).onclick=async()=>{await listDevices();render();};
  $$('input[name=rmMode]',m).forEach(r=>r.onchange=()=>setMode(r.value));
  {const rl=$('#rmReload',m);if(rl)rl.onclick=()=>location.reload();}
@@ -256,6 +262,77 @@ function setMode(k){
  if(k==='flx4'&&!canFlx4())toast('Tu salida actual solo tiene 2 canales. Elige la FLX4 en el paso 1.',3600);
 }
 async function open(){await listDevices();render();}
+
+/* ---------- arreglo automático y diagnóstico copiable ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const realDev=d=>d.deviceId!=='default'&&d.deviceId!=='communications';
+function pickHpDevice(){
+ const c=R.devs.filter(d=>realDev(d)&&!FLX_RE.test(d.label||''));
+ return c.find(d=>/auricular|headphone|airpods|bluetooth|externo|external/i.test(d.label||''))||c.find(d=>/macbook|built-in|integrad|altavoces|speaker/i.test(d.label||''))||c[0];
+}
+function fixKnobs(L){
+ if(typeof HP==='undefined')return;
+ if(HP.mix>0.9&&window.CTL&&CTL.hpmix){CTL.hpmix.set(0.5);L(true,'La perilla HP MIX estaba toda hacia MASTER: la dejé al centro para oír CUE y master.');}
+ if(HP.vol<0.2&&window.CTL&&CTL.hpvol){CTL.hpvol.set(0.7);L(true,'El volumen de audífonos estaba casi en cero: lo subí.');}
+}
+function useDual(L){
+ const dev=pickHpDevice();
+ if(!dev){L(false,'No encontré otra salida para los audífonos. Conecta unos audífonos al Mac (o por Bluetooth), vuelve a pulsar este botón, o usa solo el MASTER CUE de la FLX4.');return false;}
+ R.hpSink=dev.deviceId;R.hpLabel=dev.label;LSset('dj_route_hpsink',R.hpSink);LSset('dj_route_hplabel',R.hpLabel);
+ setMode('dual');L(true,'La FLX4 solo abre 2 canales en este equipo: puse los audífonos (CUE por canal) en «'+dev.label+'». Los monitores siguen por la FLX4.');return true;
+}
+async function autoFix(){
+ R.fixLog=[];R.err='';const L=(ok,t)=>R.fixLog.push({ok,t});
+ const b=$('#rmFix');if(b){b.disabled=true;b.textContent='Revisando…';}
+ try{
+  if(ctx.state!=='running'){try{await ctx.resume();}catch(e){}}
+  L(ctx.state==='running','Audio '+(ctx.state==='running'?'activo.':'en pausa: toca cualquier botón de DECKS.'));
+  const md=window.PULSE&&PULSE._MIDI;
+  if(md&&!/conectada/.test(md.status)){const c=$('#pbM');if(c)c.click();await sleep(900);}
+  if(md)L(/conectada/.test(md.status),'FLX4 por MIDI: '+md.status);
+  await listDevices();
+  const flx=R.devs.find(d=>FLX_RE.test(d.label||'')&&realDev(d));
+  if(!flx){L(false,'No veo la FLX4 como salida de audio: revisa el cable USB y que esté encendida. Luego pulsa de nuevo.');}
+  else{
+   const cur=ctx.sinkId&&typeof ctx.sinkId==='string'?ctx.sinkId:'';
+   if(cur!==flx.deviceId){if(await setSink(flx.deviceId,flx.label))L(true,'Elegí «'+flx.label+'» como salida.');else{L(false,R.err||'No pude elegir la FLX4.');}}
+   else L(true,'La FLX4 ya es la salida elegida.');
+   if(canFlx4()){setMode('flx4');R.phMix='soft';LSset('dj_route_phmix','soft');apply();L(true,'FLX4 con 4 canales: monitores 1-2 y audífonos 3-4. El CUE por canal sale por el jack de audífonos de la FLX4.');fixKnobs(L);}
+   else if(!LSget('dj_route_fixed',0)){
+    LSset('dj_route_fixed',1);LSset('dj_route_autofix',1);
+    L(true,'Reabriendo el audio directamente en la FLX4 para pedirle sus 4 canales… (se vacían las pistas cargadas)');render();toast('🔁 Reiniciando el audio…',1500);setTimeout(()=>location.reload(),1200);return;}
+   else useDual(L);
+  }
+  LSset('dj_route_fixed',0);
+ }catch(e){L(false,'Algo falló: '+(e&&e.message||e));}
+ render();
+}
+// después de reiniciar por “Arreglar automáticamente”: ver si ahora hay 4 canales o pasar al plan B
+function postReload(){
+ if(!LSget('dj_route_autofix',0))return;LSset('dj_route_autofix',0);
+ R.fixLog=[];const L=(ok,t)=>R.fixLog.push({ok,t});
+ if(canFlx4()){setMode('flx4');R.phMix='soft';LSset('dj_route_phmix','soft');apply();L(true,'FLX4 abierta con 4 canales: el CUE por canal sale por el jack de audífonos de la FLX4.');fixKnobs(L);toast('✔ FLX4 con 4 canales',2600);}
+ else{L(false,'Aun reiniciando, el sistema entrega solo 2 canales a la FLX4.');useDual(L);}
+ LSset('dj_route_fixed',0);open();
+}
+function diagText(){
+ const n=(()=>{try{return ctx.destination.maxChannelCount;}catch(e){return '?';}})();
+ const md=window.PULSE&&PULSE._MIDI;
+ const L=['DECKS · diagnóstico de salida','Navegador: '+navigator.userAgent,
+  'Audio: '+ctx.state+' · '+ctx.sampleRate+' Hz · latencia base '+Math.round((ctx.baseLatency||0)*1000)+' ms · salida '+Math.round((ctx.outputLatency||0)*1000)+' ms',
+  'Canales máximos de la salida: '+n+' · channelCount: '+(ctx.destination.channelCount)+' · sinkId: '+(typeof ctx.sinkId==='string'?(ctx.sinkId||'(predeterminada)'):'(objeto)'),
+  'Modo elegido: '+R.mode+' · modo efectivo: '+R.lastEffective+' · mezcla de audífonos: '+R.phMix,
+  'HP MIX: '+(typeof HP!=='undefined'?HP.mix.toFixed(2)+' · HP VOL: '+HP.vol.toFixed(2):'?'),
+  'Audífonos por otra salida: '+(R.hpLabel||'—'),
+  'Salidas de audio: '+(R.devs.map(d=>d.label||d.deviceId).join(' | ')||'—'),
+  'MIDI: '+(md?md.status:'—'),'',...diag().map(x=>'['+x.s+'] '+x.t+': '+x.d)];
+ return L.join('\n');
+}
+async function copyDiag(){
+ const t=diagText();
+ try{await navigator.clipboard.writeText(t);toast('📋 Diagnóstico copiado: pégalo en el chat',2600);}
+ catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('📋 Diagnóstico copiado',2200);}catch(_){toast('No pude copiar',2000);}ta.remove();}
+}
 
 /* ---------- botones ---------- */
 function mount(){

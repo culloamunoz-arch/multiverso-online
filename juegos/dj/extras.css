@@ -99,3 +99,7 @@ body.hide-bar #pulseBar{display:none}
 .sfr #sfBtn{flex:2}
 .sfr #sfBtn.on{background:var(--c,#7cf);color:#001;border-color:transparent}
 .sfr #sfAuto.on{background:#ff6b6b;color:#fff;border-color:transparent}
+
+/* BEAT FX ON/OFF parpadea al compás */
+.fxb.fxon.on.dim{background:#3a3b42;color:#8a8c96;box-shadow:none}
+.btn.pri{background:var(--acc,#b6f23a);color:#111;font-weight:700}
