@@ -103,3 +103,27 @@ body.hide-bar #pulseBar{display:none}
 /* BEAT FX ON/OFF parpadea al compás */
 .fxb.fxon.on.dim{background:#3a3b42;color:#8a8c96;box-shadow:none}
 .btn.pri{background:var(--acc,#b6f23a);color:#111;font-weight:700}
+
+/* ===== Pulido pro (edición 05m) — solo estilo, sin tocar el audio ===== */
+/* Piso tipográfico: nada por debajo de 9.5px */
+.lpr .b small{font-size:9.5px}
+.pitchCol .b.sync{font-size:10px}
+.tlbl,.knob span,.fxs .knob span,.fxrow .knob span{font-size:10px}
+.dbpm small,.rng{font-size:10.5px}
+.pmodes .pm{font-size:10px}
+.cfxr .cfxt,.cfxr .cfxs{font-size:9.5px;letter-spacing:.01em}
+/* Números que no bailan al cambiar */
+.mono,.dbpm b,.dbpm small,.dsub,.pitchCol small{font-variant-numeric:tabular-nums}
+/* Platos un poco más compactos para que el mixer respire en laptop */
+canvas.plat{max-width:min(100%,40vh)}
+/* Foco visible con teclado */
+button:focus-visible,select:focus-visible,[role=button]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* Respuesta táctil: feedback inmediato al presionar */
+.b:active,.hb:active{transform:translateY(1px)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Tipografías locales (funcionan sin internet) */
+@font-face{font-family:'Chakra Petch';font-weight:400;font-display:swap;src:url(fonts/chakra-400.woff2) format('woff2')}
+@font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(fonts/chakra-600.woff2) format('woff2')}
+@font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/chakra-700.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Mono';font-weight:500 700;font-display:swap;src:url(fonts/jbmono-var.woff2) format('woff2')}
