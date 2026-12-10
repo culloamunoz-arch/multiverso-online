@@ -346,7 +346,19 @@ const SEC_PER_REV=1.8; // 33 1/3 RPM
 const DPR=()=>Math.min(window.devicePixelRatio||1,2);
 let ctx,workletOK=false,masterG,limiter,outNormal,splitG,monoM,cueBus,cueMono,masterAn;
 let A,B; const decks={};
-const EV={}; const ev=k=>{EV[k]=(EV[k]||0)+1;if(window.PULSE)PULSE.ev(k)}; const E=k=>EV[k]||0;
+const EV={}; const ev=k=>{EV[k]=(EV[k]||0)+1;if(k==='hotSet'||k==='hotDel')hotPersist();if(window.PULSE)PULSE.ev(k)}; const E=k=>EV[k]||0;
+/* Hot cues por tema: se guardan en este navegador (localStorage 'dj_hotcues') en segundos, así no dependen de la frecuencia de muestreo. */
+function hotId(m){if(!m)return null;if(m.libId)return 'l:'+m.libId;if(m.file)return 'f:'+m.file.name+'|'+m.file.size+'|'+m.file.lastModified;if(m.id&&m.id!=='file')return 'd:'+m.id;return null;}
+function hotStore(){try{const o=JSON.parse(localStorage.getItem('dj_hotcues'));return o&&typeof o==='object'?o:{};}catch(e){return {};}}
+function hotRestore(buf,meta){const a=[null,null,null,null,null,null,null,null],k=hotId(meta);
+ if(k){const v=hotStore()[k],sr=buf.sampleRate,dur=buf.length/sr;if(Array.isArray(v))for(let i=0;i<8;i++){const t=v[i];if(typeof t==='number'&&t>=0&&t<dur)a[i]=Math.round(t*sr);}}
+ return a;}
+function hotPersist(){try{
+ for(const d of [A,B]){if(!d||!d.buf||!d.hot)continue;const sig=d.hot.join(',');if(sig===d._hs)continue;d._hs=sig;
+  const k=hotId(d.meta);if(!k)continue;const st=hotStore(),sr=d.buf.sampleRate;
+  if(d.hot.every(h=>h==null))delete st[k];else st[k]=d.hot.map(h=>h==null?null:+(h/sr).toFixed(4));
+  localStorage.setItem('dj_hotcues',JSON.stringify(st));}
+}catch(e){}}
 const HOLD={}; let FDT=0.016;
 const wrapPh=x=>x-Math.round(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -610,7 +622,7 @@ class Deck{
  cfxUi(){const ch=$(`.ch[data-id=${this.id}]`);if(!ch)return;const t=$('.cfxt',ch),m=$('.cfxs',ch);if(t){if(this.cfx.smart&&window.SMART){t.textContent=SMART.cfx(this).preset.name;t.classList.add('on');}else{t.textContent=CFXN[this.cfx.type];t.classList.toggle('on',this.cfx.type>0);}}if(m)m.classList.toggle('on',this.cfx.smart);}
  async loadBuffer(buf,meta){
   this.playing=false;this.send({t:'play',v:false,hard:true});
-  this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=false;this.bpm=0;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=[null,null,null,null,null,null,null,null];this.cuePrev=false;
+  this.buf=buf;this.len=buf.length;this.meta=meta;this.loaded=false;this.bpm=0;this.pos=0;this.lastT=performance.now();this.loop=null;this.hot=hotRestore(buf,meta);this._hs=this.hot.join(',');this.cuePrev=false;
   let L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
   if(workletOK){const l2=new Float32Array(L),r2=new Float32Array(R);this.send({t:'load',L:l2,R:r2},[l2.buffer,r2.buffer]);}else this.send({t:'load',L,R});
   this.send({t:'tempo',v:this.tempo()});
