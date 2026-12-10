@@ -127,3 +127,10 @@ button:focus-visible,select:focus-visible,[role=button]:focus-visible{outline:2p
 @font-face{font-family:'Chakra Petch';font-weight:600;font-display:swap;src:url(fonts/chakra-600.woff2) format('woff2')}
 @font-face{font-family:'Chakra Petch';font-weight:700;font-display:swap;src:url(fonts/chakra-700.woff2) format('woff2')}
 @font-face{font-family:'JetBrains Mono';font-weight:500 700;font-display:swap;src:url(fonts/jbmono-var.woff2) format('woff2')}
+
+/* ===== Sugeridos en el cargador ===== */
+.sugH{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:2px 0 8px}
+.sugH b{font-size:13.5px;color:var(--acc)}
+.sugH small{font-family:'JetBrains Mono',monospace;color:var(--mut);font-size:11px;white-space:nowrap}
+.trk.sug{border-color:#3d4a1c;background:#1b2410}
+.sugF{height:1px;background:var(--line);margin:4px 0 12px}

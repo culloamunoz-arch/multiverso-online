@@ -1108,12 +1108,38 @@ function renderQuiz(){
  $$('[data-q]',c).forEach(x=>x.onclick=()=>{Q.answered=x.dataset.q;QZ.n++;if(Q.answered===Q.best){QZ.ok++;xp(15,'Criterio musical');}LS.set('dj_pulse_quiz',QZ);renderTab();});
  if($('#qzN'))$('#qzN').onclick=()=>{newQuestion();renderTab();};
 }
+/* Sugeridos para el deck que se va a cargar: parten del OTRO deck (BPM, Camelot y energía).
+   Misma fórmula que AUTO MIX (autoNext); solo lectura, no toca el audio. */
+function suggestFor(target){
+ const ref=target===A?B:A;
+ if(!ref||!ref.loaded||!ref.pa||!ref.bpm)return null;
+ const eb=ref.effBpm(),e0=ref.pa.energy||5,used=new Set([A,B].map(d=>d.meta&&(d.meta.libId||d.meta.id)).filter(Boolean));
+ const out=[];
+ for(const it of LIB()){
+  if(!(it.demo||it.hasAudio)||!it.bpm||!it.cam||used.has(it.id))continue;
+  let r=eb/it.bpm;if(r>1.4)r/=2;else if(r<0.71)r*=2;
+  const dp=Math.abs(r-1)*100,cs=camScore(ref.pa.cam,it.cam);
+  if(cs.s<60||dp>8)continue;
+  const sc=cs.s*0.45+Math.max(0,100-dp*12)*0.4+(it.energy!=null?(it.energy>=e0-1&&it.energy<=e0+2?100:50):60)*0.15;
+  out.push({it,sc,cs,dp});
+ }
+ out.sort((a,b)=>b.sc-a.sc);
+ return{ref,list:out.slice(0,3)};
+}
+function suggestHTML(target){
+ const s=suggestFor(target);if(!s)return'';
+ const t=s.ref.meta&&s.ref.meta.title?s.ref.meta.title:'Deck '+s.ref.id;
+ const head=`<div class="sugH"><b>✨ Sugeridos tras “${esc(t)}”</b><small>${s.ref.effBpm().toFixed(0)} BPM · ${esc(s.ref.pa.cam||'?')}</small></div>`;
+ if(!s.list.length)return head+'<p class="mut" style="font-size:12px;margin:0 0 10px">Ningún tema de tu biblioteca encaja por tempo y tonalidad. Analiza más temas o busca abajo.</p>';
+ return head+s.list.map(({it,cs,dp})=>`<button class="trk sug" data-li="${esc(it.id)}" style="--sw:${esc(it.col||'#888')}"><span class="sw"></span><span><b>${esc(it.title)}</b><small>${Math.round(it.bpm)} BPM${dp<0.5?' · mismo tempo':' · ±'+dp.toFixed(1)+'%'} · ${esc(it.cam)} · ${esc(cs.txt)}</small></span></button>`).join('')+'<div class="sugF"></div>';
+}
+(function(){const o=window.openLoader;if(typeof o==='function')window.openLoader=function(d){o(d);try{renderLoaderLib();}catch(e){}};})();
 function renderLoaderLib(){
  if(typeof RB!=='undefined'&&RB.on){rbCompute();const c=$('#rbCount');if(c)c.textContent=RB.rows.length+' temas';const tr=$('#rbTree');if(tr&&!AQ.run&&!(document.activeElement&&document.activeElement.id==='rbQ')){rbRender();}else rbDrawRows();}
  const el=$('#demoList');if(!el)return;const L=LIB(),f=HUB.ldf||'Todas',cr=HUB.ldc||'',q=(HUB.ldq||'').toLowerCase(),cats=['Todas',...GENRES.filter(g=>L.some(i=>i.genre===g))];
  let list=f==='Todas'?L:L.filter(i=>i.genre===f);if(cr)list=list.filter(i=>i.crate===cr);if(q)list=list.filter(i=>((i.title||'')+' '+(i.artist||'')+' '+(i.crate||'')).toLowerCase().includes(q));
  const total=list.length;list=list.slice(0,120);
- el.innerHTML=`<input class="in" id="ldQ" placeholder="🔎 Buscar tema o artista" value="${esc(HUB.ldq||'')}" style="margin-bottom:8px">${crateSel('ldCr',cr)}<div class="chips">${cats.map(c=>`<button data-lc="${c}" class="${c===f?'on':''}">${c}</button>`).join('')}</div>`+
+ el.innerHTML=suggestHTML(loadTarget)+`<input class="in" id="ldQ" placeholder="🔎 Buscar tema o artista" value="${esc(HUB.ldq||'')}" style="margin-bottom:8px">${crateSel('ldCr',cr)}<div class="chips">${cats.map(c=>`<button data-lc="${c}" class="${c===f?'on':''}">${c}</button>`).join('')}</div>`+
   (total>120?`<p class="mut" style="font-size:12px">Mostrando 120 de ${total}. Busca o elige una carpeta.</p>`:'')+
   (list.length?list.map(i=>`<button class="trk" data-li="${esc(i.id)}" style="--sw:${esc(i.col||'#888')}"><span class="sw"></span><span><b>${esc(i.title)}</b><small>${esc(i.artist&&!i.demo?i.artist+' · ':'')}${i.bpm?Math.round(i.bpm)+' BPM':'sin analizar'} · ${esc(i.cam||'?')} · E${i.energy||'?'}${i.hasAudio?'':' · sin audio'}</small></span></button>`).join(''):'<p class="mut">'+(!L.length?'Tu biblioteca está vacía. Abre un archivo de audio o carga una carpeta completa con los botones de abajo.'+(SET.hideDemos?' (Los temas demo están ocultos: puedes mostrarlos en ⚙ Ajustes).':''):'No hay temas con ese filtro.')+'</p>');
  $$('[data-lc]',el).forEach(b=>b.onclick=()=>{HUB.ldf=b.dataset.lc;renderLoaderLib();});
