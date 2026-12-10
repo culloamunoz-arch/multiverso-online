@@ -36,7 +36,7 @@ function fit(){
  const rbEl=$('#rbBrowser');if(rbEl&&document.body.classList.contains('rb'))rbEl.style.height='160px'; // altura mínima fija mientras se mide
  const nat=st.getBoundingClientRect().height;if(nat<50)return;
  const other=document.documentElement.scrollHeight-nat;
- const z=clamp((vh-other-2)/nat,0.62,1.25);
+ const z=clamp((vh-other-2)/nat,0.5,1.25);
  setStageZoom(Math.round(z*100)/100);
  if(window.PULSE&&PULSE.rbSize)PULSE.rbSize();
  upd();
@@ -76,6 +76,8 @@ function init(){
  addEventListener('resize',sched);
  if(window.ResizeObserver){const ro=new ResizeObserver(sched);['#waveWrap','#coach','#pulseBar','header'].forEach(s=>{const e=$(s);if(e)ro.observe(e);});}
  new MutationObserver(sched).observe(document.body,{attributes:true,attributeFilter:['class']});
+ // las tarjetas de lección/práctica reservan espacio abajo mientras están abiertas (ver extras.css): reajustar al mostrarlas u ocultarlas
+ ['#lessonCard','#pracCard'].forEach(q=>{const e=$(q);if(e)new MutationObserver(sched).observe(e,{attributes:true,attributeFilter:['hidden']});});
  setTimeout(sched,200);setTimeout(sched,1200);
 }
 window.SIZE={open,fit:sched,state:S};
