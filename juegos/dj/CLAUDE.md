@@ -1,0 +1,59 @@
+# DECKS · Escuela DJ
+
+App de DJ de dos decks que corre en el navegador y, empaquetada con Electron, como app de Mac. Vive en `juegos/dj/` dentro del repo de Multiverso Online (el resto del repo es otro proyecto: no lo toques desde aquí). El usuario escribe en español: responde, comenta el código y escribe los textos de la interfaz en español.
+
+## Regla número uno: proteger el audio
+
+La edición 05k mezcló 45 minutos seguidos con una DDJ-FLX4 y se sintió muy sensible. Esa es la referencia estable.
+
+- No cambies nada del motor de audio, la latencia, el MIDI ni el ruteo sin pedirlo expresamente.
+- Si algo parece una regresión de respuesta o de audio, compara contra la 05k antes de culpar al hardware.
+- No puedes oír la app ni usar la controladora. Di siempre qué verificaste y qué solo se puede probar a mano con la DDJ-FLX4.
+- El cambio visual (CSS, tipografía) no debe tocar `pulse.js`.
+
+## Estructura
+
+Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`.
+
+| Archivo | Qué hace |
+|---|---|
+| `index.html` | Decks, mezclador, efectos y casi todo el estilo base |
+| `pulse.js` | Motor de la app: audio, decks, biblioteca y el coach/Academia (el archivo más grande, ~1600 líneas muy densas) |
+| `route.js` | Salida de audio: modos `stereo`, `split` y `flx4` (canales 1-2 monitores, 3-4 audífonos) |
+| `keys.js` | Teclado para usar DECKS sin controladora, asignable y guardado en `localStorage` (`dj_keys`) |
+| `size.js` | Ajuste de la interfaz a la pantalla (`dj_size`) |
+| `smart.js` | Smart CFX, Smart Fader y transición automática; no depende de Rekordbox |
+| `extras.css` | Se carga después de todo: úsalo para ajustes visuales sin tocar el CSS base |
+| `fonts/` | Chakra Petch y JetBrains Mono locales (funcionan sin internet) |
+| `desktop/` | Envoltorio Electron: `main.js`, `preload.js`, `prepare.js`, ayudante nativo CoreAudio en `native/` |
+
+Detalles que ya mordieron:
+- `desktop/prepare.js` copia una lista fija de archivos a `desktop/app/`. Si añades un archivo que la app necesita, agrégalo ahí (así se hizo con `fonts/`).
+- Una regla en `extras.css` pierde contra una más específica en el CSS base: el efecto fue que `.cfxt` seguía en 8px hasta usar `.cfxr .cfxt`.
+- Las preferencias se guardan en `localStorage`, siempre dentro de `try/catch`.
+
+## Hardware
+
+- Equipo del usuario: Pioneer DDJ-FLX4.
+- El mapa DDJ-200 viene precargado pero nunca se probó con el equipo real.
+- Salida en modo `flx4`: interfaz de 4 canales, monitores en 1-2 y audífonos en 3-4. Safari no permite MIDI ni audio multicanal, por eso existe la app de Mac.
+
+## Flujo de trabajo
+
+- Cada cambio va en una rama `claude/<tema>`, con commit en español y Pull Request hacia `main`. Los PR se mergean con merge commit.
+- Cada edición sube `version.json` en la raíz del repo (formato `2026.12.05m`, una letra por edición) y el mensaje del commit termina con `edición 05x`.
+- El sitio se publica desde `main` con GitHub Pages. La app de Mac se construye a mano desde Actions → "App de Mac (DECKS)" y deja los `.dmg` en Releases; no está firmada.
+- Local en Mac: `cd juegos/dj/desktop && npm install && npm start`.
+- No hagas push, abras PR ni mergees sin que el usuario lo pida en ese momento.
+
+## Diseño
+
+- Paleta: fondo `#0b0c0e`, deck A naranja `#ff7a1a`, deck B azul `#29b6ff`, acento verde lima `#b8ff3c`. Esa identidad de color A/B es lo que reconoce el usuario: no la cambies.
+- Texto mínimo de 9.5px, cifras tabulares en BPM, tiempo y pitch, foco visible y `prefers-reduced-motion` respetado.
+- Piensa en una cabina real: poca luz, uso con una mano, nada que distraiga a media mezcla.
+
+## Pendiente (solo opciones, no pedidas)
+
+- Hot cues guardados por tema (el usuario dijo "por ahora no").
+- Que el deck quepa en una pantalla de laptop sin scroll: hoy mide ~1095px de alto a 900px.
+- Sugerir el siguiente tema por BPM y tonalidad (Camelot) dentro de la biblioteca, sin IA.
