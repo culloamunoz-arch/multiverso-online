@@ -8,8 +8,9 @@ const $=(s,r=document)=>r.querySelector(s);
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
 const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const DEF={fit:true,scale:1,wave:70,mixer:1,hideCoach:false,hideBar:false};
-const S=Object.assign({},DEF,LSget('dj_size',{}));
+const DEF={fit:true,scale:1,wave:104,mixer:1,hideCoach:false,hideBar:false};
+const _st=LSget('dj_size',{});if(_st.wave===70)delete _st.wave; // 70 era el valor por defecto anterior: pasa al nuevo
+const S=Object.assign({},DEF,_st);
 let cur=1,raf=0;
 
 function css(){
