@@ -253,7 +253,7 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
 
 <div class="modal" id="mAcad"><div class="mbox">
  <h2>🎓 Academia DJ<button class="x" data-close>✕</button></h2>
- <p style="margin-top:0">Lecciones guiadas que revisan en vivo lo que haces. Ve en orden: cada una construye sobre la anterior.</p>
+ <p style="margin-top:0">Lecciones guiadas que revisan en vivo lo que haces, en cuatro capítulos. Dentro de cada uno, ve en orden: cada lección construye sobre la anterior.</p>
  <div id="lesList"></div>
 </div></div>
 
@@ -397,11 +397,55 @@ const DEMOS=[
  {id:'d10',title:'Población',artist:'Demo Escuela DJ · Hip hop',bpm:90,root:39,key:'Mib menor · 2A',seed:10,col:'#c58a5a',style:'hiphop'},
  {id:'d11',title:'Perreo Austral',artist:'Demo Escuela DJ · Reggaetón',bpm:95,root:42,key:'Fa# menor · 11A',seed:11,col:'#ff5e5e',style:'dembow'},
  {id:'d12',title:'Lluvia en Santiago',artist:'Demo Escuela DJ · Drum & bass',bpm:172,root:38,key:'Re menor · 7A',seed:12,col:'#8bff8b',style:'dnb'},
+ {id:'d13',title:'Baby Scratch',artist:'Demo Escuela DJ · Scratch',bpm:90,root:45,key:'La menor · 8A',seed:13,col:'#ffb347',style:'scratch',kind:'baby',genre:'Hip-Hop'},
+ {id:'d14',title:'Chirps',artist:'Demo Escuela DJ · Scratch',bpm:96,root:41,key:'Fa menor · 4A',seed:14,col:'#ff7ab8',style:'scratch',kind:'chirp',genre:'Hip-Hop'},
+ {id:'d15',title:'Transformer',artist:'Demo Escuela DJ · Scratch',bpm:100,root:43,key:'Sol menor · 6A',seed:15,col:'#6ee7ff',style:'scratch',kind:'trans',genre:'Hip-Hop'},
+ {id:'d16',title:'Juggle de campanas',artist:'Demo Escuela DJ · Scratch',bpm:92,root:40,key:'Mi menor · 9A',seed:16,col:'#b6ff6e',style:'scratch',kind:'juggle',genre:'Hip-Hop'},
 ];
 const demoCache={};
 const STABS=[[0.5,1.5,2.5,3.5],[0.75,1.75,3.0],[0,1.5,3],[0.5,2.0,2.75]];
+/* Temas de entrenamiento de scratch: un sonido claro y repetido para rayar encima.
+   baby: el “ahh” suelto 8 compases y luego con batería · chirp: “wah” que sube · trans: sonido continuo para cortar con el crossfader · juggle: una campana distinta por compás para marcar cues */
+async function renderScratch(d){
+ const sr=ctx.sampleRate,bt=60/d.bpm,BARS=48,N=Math.ceil((BARS*4*bt+2)*sr),K=d.kind;
+ const mtof=m=>440*Math.pow(2,(m-69)/12);
+ const shot=async(len,fn)=>{const oc=new OfflineAudioContext(1,Math.ceil(len*sr),sr);const bus=oc.createGain();bus.connect(oc.destination);
+  const nb=oc.createBuffer(1,sr,sr);{const x=nb.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;}fn(oc,bus,nb);return(await oc.startRendering()).getChannelData(0);};
+ const env=(g,a,pk,len)=>{g.gain.setValueAtTime(0.0001,0);g.gain.linearRampToValueAtTime(pk,a);g.gain.exponentialRampToValueAtTime(0.0001,len);};
+ const noise=(oc,bus,nb,dec,type,f,vol,q)=>{const x=oc.createBufferSource();x.buffer=nb;const fl=oc.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q||0.7;const g=oc.createGain();g.gain.setValueAtTime(vol,0);g.gain.exponentialRampToValueAtTime(0.001,dec);x.connect(fl);fl.connect(g);g.connect(bus);x.start(0);};
+ const S={};
+ S.kick=await shot(0.45,(oc,bus)=>{const o=oc.createOscillator(),g=oc.createGain();o.frequency.setValueAtTime(150,0);o.frequency.exponentialRampToValueAtTime(45,0.12);env(g,0.002,0.9,0.42);o.connect(g);g.connect(bus);o.start(0);o.stop(0.45);});
+ S.snare=await shot(0.25,(oc,bus,nb)=>{noise(oc,bus,nb,0.18,'bandpass',1900,0.6,0.6);const o=oc.createOscillator(),g=oc.createGain();o.frequency.value=190;env(g,0.002,0.3,0.1);o.connect(g);g.connect(bus);o.start(0);o.stop(0.2);});
+ S.hat=await shot(0.07,(oc,bus,nb)=>noise(oc,bus,nb,0.04,'highpass',8500,0.16));
+ const ahhLen=0.45;
+ S.ahh=[];for(const n of [0,3,7]){S.ahh.push(await shot(ahhLen,(oc,bus)=>{const o=oc.createOscillator();o.type='sawtooth';o.frequency.value=mtof(d.root+12+n);const g=oc.createGain();env(g,0.012,0.5,ahhLen);[[720,6],[1180,8]].forEach(([f,q])=>{const b=oc.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;o.connect(b);b.connect(g);});g.connect(bus);o.start(0);o.stop(ahhLen);}));}
+ const wahLen=bt*1.7;
+ S.wah=[];for(const n of [0,3,5,7]){S.wah.push(await shot(wahLen,(oc,bus)=>{const o=oc.createOscillator();o.type='sawtooth';o.frequency.value=mtof(d.root+12+n);const f=oc.createBiquadFilter();f.type='lowpass';f.Q.value=9;f.frequency.setValueAtTime(260,0);f.frequency.exponentialRampToValueAtTime(2800,wahLen*0.55);f.frequency.exponentialRampToValueAtTime(420,wahLen);const g=oc.createGain();env(g,0.015,0.42,wahLen);o.connect(f);f.connect(g);g.connect(bus);o.start(0);o.stop(wahLen);}));}
+ const prog=[[0,3,7],[8,12,15],[5,8,12],[7,10,14]],drLen=4*bt+0.04;
+ S.drone=[];if(K==='trans')for(const ch of prog){S.drone.push(await shot(drLen,(oc,bus)=>{const f=oc.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;f.Q.value=2;const g=oc.createGain();g.gain.setValueAtTime(0.0001,0);g.gain.linearRampToValueAtTime(0.14,0.02);g.gain.setValueAtTime(0.14,drLen-0.04);g.gain.linearRampToValueAtTime(0.0001,drLen);f.connect(g);g.connect(bus);ch.forEach(n=>[-9,9].forEach(dt=>{const o=oc.createOscillator();o.type='sawtooth';o.frequency.value=mtof(d.root+12+n);o.detune.value=dt;o.connect(f);o.start(0);o.stop(drLen);}));}));}
+ const pent=[0,3,5,7,10];
+ S.bell=[];if(K==='juggle')for(let i=0;i<10;i++){const n=d.root+12+pent[i%5]+(i>=5?12:0);S.bell.push(await shot(0.7,(oc,bus)=>{const g=oc.createGain();env(g,0.004,0.5,0.65);g.connect(bus);[[1,1],[2.76,0.35]].forEach(([m,v])=>{const o=oc.createOscillator(),gg=oc.createGain();o.frequency.value=mtof(n)*m;gg.gain.value=v;o.connect(gg);gg.connect(g);o.start(0);o.stop(0.7);});}));}
+ const L=new Float32Array(N),R=new Float32Array(N);
+ const add=(x,t,gain=1,pan=0)=>{const o=Math.round(t*sr),gl=gain*Math.min(1,1-pan),gr=gain*Math.min(1,1+pan),n=Math.min(x.length,N-o);for(let i=0;i<n;i++){const v=x[i];L[o+i]+=v*gl;R[o+i]+=v*gr;}};
+ for(let b=0;b<BARS;b++){
+  const T0=b*4*bt,beat=q=>T0+q*bt,solo=K==='baby'&&b<8;
+  if(!solo){
+   if(K==='juggle'){add(S.kick,beat(0));add(S.snare,beat(2));for(let q=0;q<4;q++)add(S.hat,beat(q)+bt/2,0.7);}
+   else{add(S.kick,beat(0));add(S.kick,beat(2)+bt/2);add(S.snare,beat(1),0.9);add(S.snare,beat(3),0.9);for(let q=0;q<8;q++)add(S.hat,T0+q*bt/2,q%2?0.5:0.8,0.2);}
+  }
+  if(K==='baby'){add(S.ahh[0],beat(0));if(b%4===3)add(S.ahh[1],beat(2)+bt/2,0.85);}
+  else if(K==='chirp'){add(S.wah[b%4],beat(0));add(S.wah[(b+2)%4],beat(2),0.85);}
+  else if(K==='trans')add(S.drone[b%4],T0);
+  else if(K==='juggle')add(S.bell[b%10],beat(0));
+ }
+ let pk=1e-6;for(let i=0;i<N;i++){const a=Math.abs(L[i]),c=Math.abs(R[i]);if(a>pk)pk=a;if(c>pk)pk=c;}
+ const k=1.6/pk,nrm=1/Math.tanh(1.6)*0.92;for(let i=0;i<N;i++){L[i]=Math.tanh(L[i]*k)*nrm;R[i]=Math.tanh(R[i]*k)*nrm;}
+ const buf=ctx.createBuffer(2,N,sr);buf.getChannelData(0).set(L);buf.getChannelData(1).set(R);
+ demoCache[d.id]=buf;return buf;
+}
 async function renderDemo(d){
  if(demoCache[d.id])return demoCache[d.id];
+ if(d.style==='scratch')return renderScratch(d);
  const sr=ctx.sampleRate,bt=60/d.bpm,BARS=64,dur=BARS*4*bt+2,N=Math.ceil(dur*sr);
  const mtof=m=>440*Math.pow(2,(m-69)/12);
  // render a one-shot sound with a tiny offline graph (fast), mix in JS
@@ -1099,6 +1143,11 @@ const H=(key,cond,secs)=>{HOLD[key]=cond?(HOLD[key]||0)+FDT:0;HOLD.__last={key,s
 const matched=(tol=0.12)=>A.loaded&&B.loaded&&A.playing&&B.playing&&A.bpm&&B.bpm&&Math.abs(A.effBpm()-B.effBpm())<tol;
 const phaseErr=()=>Math.abs(wrapPh(B.phase()-A.phase()));
 const isDemo=(d,id)=>d.loaded&&d.meta&&d.meta.id===id;
+const onDeck=id=>isDemo(A,id)||isDemo(B,id);
+/* cuenta los movimientos del crossfader (cambios entre un extremo y el centro): sirve para chirps y cortes */
+const CUTS={n:0,s:null};
+function cutsTick(){const s=MX.xf<-0.9?-1:MX.xf>0.9?1:0;if(CUTS.s!==null&&s!==CUTS.s)CUTS.n++;CUTS.s=s;}
+const ensureCut=()=>{if(MX.curve!=='cut')$('#curve').click();};
 const LESSONS=[
  {t:'La tornamesa',d:'Play, cue y “agarrar” el disco',
   intro:'Una tornamesa gira el disco a 33⅓ vueltas por minuto. Aquí hay dos: Deck A (naranja) y Deck B (azul). Cada uno tiene su disco, PLAY, CUE y un fader de pitch al costado.',
@@ -1198,22 +1247,90 @@ const LESSONS=[
    {t:'Haz la transición completa hasta que solo suene B.',ok:()=>MX.xf>0.85&&B.playing&&(MX.A.fader<0.1||!A.playing||MX.A.low<-0.7)},
   ],tip:'Si lo lograste: ya sabes lo esencial. El siguiente paso es practicar con tu propia música y en una app como djay o rekordbox.'},
 ];
+/* Lecciones nuevas: se agregan DESPUÉS de las de pulse.js y keys.js (posiciones 10 a 13) para no mover el progreso guardado de nadie. */
+const LESSONS_EXTRA=[
+ {t:'Chirps',d:'Un sonido que sube, con disco y crossfader',
+  intro:'El chirp combina las dos manos: con una arrastras el disco sobre un “wah” que sube y con la otra abres y cierras el crossfader. Usa el tema “Chirps”, hecho para practicar.',
+  prep:async()=>{await loadDemo(B,'d14');B.mode='vinyl';B.ui();if(B.playing)B.togglePlay();ensureCut();},
+  steps:[
+   {t:'Carga “Chirps” en un deck, ponlo en modo VINYL y el crossfader en curva CORTE.',ok:()=>onDeck('d14')&&MX.curve==='cut'&&(A.mode==='vinyl'||B.mode==='vinyl')},
+   {t:'Pausa el deck y busca el comienzo de un “wah”, el sonido que sube.',ok:()=>(isDemo(A,'d14')&&!A.playing)||(isDemo(B,'d14')&&!B.playing)},
+   {t:'Arrastra el disco adelante y atrás mientras abres y cierras el crossfader: 8 movimientos del disco y 4 del crossfader.',ok:()=>E('rev')>=8&&CUTS.n>=4},
+   {t:'Repítelo con el tema sonando: 16 movimientos del disco y 8 del crossfader.',ok:()=>E('rev')>=16&&CUTS.n>=8&&(A.playing||B.playing)},
+  ],tip:'Cierra el crossfader justo al volver el disco hacia atrás: así solo se oye el “wah” hacia adelante.'},
+ {t:'Cortes con el crossfader',d:'Cortar un sonido continuo al ritmo',
+  intro:'Con un sonido que no se detiene, el crossfader se vuelve un instrumento: abrirlo y cerrarlo al ritmo crea frases nuevas. El tema “Transformer” suena sin pausas para que practiques.',
+  prep:async()=>{await loadDemo(B,'d15');ensureCut();if(!B.playing)B.togglePlay();},
+  steps:[
+   {t:'Carga “Transformer” en un deck, ponlo a sonar y deja el crossfader en curva CORTE.',ok:()=>onDeck('d15')&&MX.curve==='cut'&&(A.playing||B.playing)},
+   {t:'Abre y cierra el crossfader a golpes: 16 movimientos (abrir y cerrar cuentan por separado).',ok:()=>CUTS.n>=16},
+   {t:'Ahora al pulso: 32 movimientos más, dos por tiempo si puedes.',ok:()=>CUTS.n>=48},
+  ],tip:'Apoya el dedo en el crossfader y deja que el rebote del tope haga la mitad del trabajo.'},
+ {t:'Baby scratch sobre un tema',d:'Del sonido suelto al scratch con batería',
+  intro:'Esta vez practicas sobre un tema hecho a propósito: “Baby Scratch” parte con el “ahh” solo durante 8 compases para que oigas cada movimiento, y luego entra la batería.',
+  prep:async()=>{await loadDemo(B,'d13');B.mode='vinyl';B.ui();if(B.playing)B.togglePlay();ensureCut();},
+  steps:[
+   {t:'Carga “Baby Scratch” en un deck, ponlo en VINYL y el crossfader en CORTE.',ok:()=>onDeck('d13')&&MX.curve==='cut'&&(A.mode==='vinyl'||B.mode==='vinyl')},
+   {t:'Pausa el deck y encuentra el “ahh” del primer compás.',ok:()=>(isDemo(A,'d13')&&!A.playing)||(isDemo(B,'d13')&&!B.playing)},
+   {t:'Haz baby scratch sobre el “ahh”: 16 cambios de dirección.',ok:()=>E('rev')>=16},
+   {t:'Dale play y sigue durante los compases con batería: 32 cambios más, al pulso.',ok:()=>E('rev')>=48&&(A.playing||B.playing)},
+  ],tip:'Mueve desde la muñeca y en tiempo: adelante en el beat, atrás en el contratiempo.'},
+ {t:'Juggle de campanas',d:'Saltar entre cues al ritmo',
+  intro:'El beat juggling reordena un tema saltando entre puntos guardados. En “Juggle de campanas” cada compás tiene una campana distinta: guárdalas como hot cues y salta entre ellas.',
+  prep:async()=>{await loadDemo(B,'d16');if(!B.playing)B.togglePlay();},
+  steps:[
+   {t:'Carga “Juggle de campanas” en un deck y ponlo a sonar.',ok:()=>onDeck('d16')&&(A.playing||B.playing)},
+   {t:'En modo HOT CUE, guarda 4 hot cues, cada uno en una campana distinta.',ok:()=>[A,B].some(d=>isDemo(d,'d16')&&d.hot.filter(h=>h!=null).length>=4)},
+   {t:'Salta entre tus hot cues al ritmo: 16 saltos.',ok:()=>E('hotJump')>=16},
+   {t:'Sigue 16 saltos más sin perder el pulso.',ok:()=>E('hotJump')>=32},
+  ],tip:'Guarda los cues justo al sonar la campana: así cada salto cae en el compás y suena a frase, no a error.'},
+ {t:'Mezcla armónica',d:'Elegir temas que suenen bien juntos',
+  intro:'La rueda Camelot dice qué tonalidades combinan: el mismo número, un número arriba o abajo, o cambiar A por B con el mismo número. Valparaíso (5A) y Atacama (4A) son vecinas; Cordillera (8A) choca con ellas.',
+  prep:async()=>{await loadDemo(A,'d2');await loadDemo(B,'d3');B.setPct(0);XF.set(-1);if(!A.playing)A.togglePlay();},
+  steps:[
+   {t:'Carga Valparaíso (5A) en A y Atacama (4A) en B.',ok:()=>isDemo(A,'d2')&&isDemo(B,'d3')},
+   {t:'Iguala el tempo (con SYNC o a oído) y mantén 16 segundos en fase.',ok:()=>H('l14',matched(0.12)&&phaseErr()<0.06,16)},
+   {t:'Haz la transición hasta que solo suene B: tonalidades vecinas, mezcla larga.',ok:()=>MX.xf>0.85&&B.playing&&(MX.A.fader<0.1||!A.playing||MX.A.low<-0.7)},
+   {t:'Prueba el choque: carga Cordillera (8A) en B con A sonando y escucha cómo las notas pelean.',ok:()=>isDemo(B,'d1')&&A.playing&&B.playing},
+  ],tip:'Si dos temas chocan, mezcla corto o usa un filtro para esconder las notas. Si son vecinos, puedes mezclar largo.'},
+ {t:'Filtro y efectos en la transición',d:'Esconder el cambio con CFX y Beat FX',
+  intro:'Un filtro y un efecto bien puestos hacen que el cambio de un tema a otro parezca parte de la música: cierras el filtro del que entra, lo abres al mezclar y marcas el cambio con un efecto.',
+  prep:async()=>{await loadDemo(A,'d2');await loadDemo(B,'d3');B.setPct(0);XF.set(-1);if(!A.playing)A.togglePlay();if(!B.playing)B.togglePlay();},
+  steps:[
+   {t:'Pon los dos decks a sonar con un tema en cada uno.',ok:()=>A.loaded&&B.loaded&&A.playing&&B.playing},
+   {t:'Mueve el CFX (filtro) de B a la izquierda: suena “bajo el agua”.',ok:()=>E('filtLB')>0},
+   {t:'Activa un Beat FX (ON/OFF) justo antes de abrir el crossfader.',ok:()=>E('fxOn')>0},
+   {t:'Termina la transición: solo suena B y su filtro vuelve al centro.',ok:()=>MX.xf>0.85&&B.playing&&(MX.A.fader<0.1||!A.playing||MX.A.low<-0.7)},
+  ],tip:'Abre el filtro poco a poco mientras sube el volumen del tema que entra: se nota la energía, no el cambio.'},
+];
 let LES=null,LSTEP=0;
+window.addEventListener('DOMContentLoaded',()=>{LESSONS_EXTRA.forEach(l=>LESSONS.push(l));try{buildAcad();}catch(e){}});
+/* capítulos: los números son posiciones en LESSONS (el progreso se guarda por posición, no las reordenes) */
+const LEVELS=[
+ {id:'p',t:'Principiante',d:'Maneja los decks y siente el pulso de la música.',idx:[0,1,2,3]},
+ {id:'m',t:'Medio',d:'Corrige la fase, haz tu primera mezcla y usa cues, loops y teclado.',idx:[4,5,6,8,13]},
+ {id:'a',t:'Avanzado',d:'Armonía, efectos, mezcla a ciegas y manejo de la energía de un set.',idx:[18,19,9,10,11,12]},
+ {id:'s',t:'Scratch',d:'Del baby scratch a los cortes y al juggle, con temas hechos para practicar.',idx:[7,16,14,15,17]},
+];
+const LESSON_ORDER=LEVELS.flatMap(l=>l.idx);
+const lvOf=i=>{for(const l of LEVELS){const k=l.idx.indexOf(i);if(k>=0)return{l,k,n:l.idx.length};}return null;};
+const nextLesson=i=>{const p=LESSON_ORDER.indexOf(i);return p>=0&&p<LESSON_ORDER.length-1?LESSON_ORDER[p+1]:null;};
 function startLesson(i){
- LES=i;LSTEP=0;for(const k in EV)delete EV[k];for(const k in HOLD)delete HOLD[k];
+ LES=i;LSTEP=0;CUTS.n=0;for(const k in EV)delete EV[k];for(const k in HOLD)delete HOLD[k];
  $('#mAcad').classList.remove('open');$('#lessonCard').hidden=false;$('#lessonCard').classList.toggle('min',window.innerWidth<860);renderLesson();
 }
 function renderLesson(){
- const L=LESSONS[LES];$('#lcTitle').textContent=`LECCIÓN ${LES+1} · ${L.t.toUpperCase()}`;
+ const L=LESSONS[LES];const lv=lvOf(LES);$('#lcTitle').textContent=lv?`${lv.l.t.toUpperCase()} ${lv.k+1}/${lv.n} · ${L.t.toUpperCase()}`:`LECCIÓN ${LES+1} · ${L.t.toUpperCase()}`;
  $('#lcProg').textContent=`${Math.min(LSTEP,L.steps.length)}/${L.steps.length}`;
  $('#lcIntro').textContent=L.intro;$('#lcTip').textContent=L.tip?'💡 '+L.tip:'';
  $('#lcSteps').innerHTML=L.steps.map((s,i)=>`<li class="${i<LSTEP?'done':i===LSTEP?'cur':''}">${s.t}</li>`).join('');
  const done=LSTEP>=L.steps.length;
  $('#lcStep').innerHTML=done?'<b style="color:var(--acc)">🏆 ¡Lección completada!</b> Pasa a la siguiente o repítela cuando quieras.':`<span>${LSTEP+1}. ${L.steps[LSTEP].t}</span><span class="hp"><i></i></span>`;
  $('#lcPrep').style.display=L.prep&&!done?'':'none';$('#lcSkip').style.display=done?'none':'';
- $('#lcNext').style.display=LES<LESSONS.length-1?'':'none';
+ $('#lcNext').style.display=nextLesson(LES)!=null?'':'none';
 }
 function lessonTick(){
+ cutsTick();
  if(LES==null)return;const L=LESSONS[LES];if(LSTEP>=L.steps.length)return;
  HOLD.__last=null;let ok=false;try{ok=L.steps[LSTEP].ok();}catch(e){}
  const hp=$('#lcStep .hp i');if(hp){const h=HOLD.__last;hp.style.width=h&&h.secs?Math.min(100,h.v/h.secs*100)+'%':'0';hp.parentNode.style.display=h&&h.secs?'block':'none';}
@@ -1221,14 +1338,19 @@ function lessonTick(){
   if(LSTEP>=L.steps.length){PROG[LES]=1;saveProg();buildAcad();toast('🏆 ¡Lección completada!',2000);}renderLesson();}
 }
 function buildAcad(){
- $('#lesList').innerHTML=LESSONS.map((l,i)=>`<button class="les ${PROG[i]?'done':''}" data-i="${i}"><span class="n">${PROG[i]?'✓':i+1}</span><span><b>${l.t}</b><small>${l.d}</small></span></button>`).join('');
+ let crs='';try{crs=window.PULSE&&PULSE.courseHTML?PULSE.courseHTML():'';}catch(e){}
+ const nextI=LESSON_ORDER.find(i=>!PROG[i]);
+ $('#lesList').innerHTML=crs+LEVELS.map(lv=>{const have=lv.idx.filter(i=>LESSONS[i]),done=have.filter(i=>PROG[i]).length;
+  return `<div class="lvH ${lv.id}"><div><b>${lv.t}</b><small>${lv.d}</small></div><span class="lvN">${done}/${have.length}</span><i class="lvBar"><i style="width:${Math.round(done/Math.max(1,have.length)*100)}%"></i></i></div>`+
+  lv.idx.filter(i=>LESSONS[i]).map((i,k)=>`<button class="les ${PROG[i]?'done':''} ${i===nextI?'next':''}" data-i="${i}"><span class="n">${PROG[i]?'✓':k+1}</span><span><b>${LESSONS[i].t}</b><small>${LESSONS[i].d}</small></span></button>`).join('');}).join('');
  $$('#lesList .les').forEach(b=>b.addEventListener('click',()=>startLesson(+b.dataset.i)));
+ $$('#lesList [data-crs]').forEach(b=>b.addEventListener('click',()=>{try{PULSE.courseGo(b.dataset.crs,b.dataset.id);}catch(e){}}));
 }
 
 /* ================= SETTINGS / UI WIRING ================= */
 function syncSettingsUI(){$$('[data-set]').forEach(b=>b.classList.toggle('on',!!SET[b.dataset.set]));applySplit();}
 function wire(){
- $('#btnAcad').addEventListener('click',()=>$('#mAcad').classList.add('open'));
+ $('#btnAcad').addEventListener('click',()=>{buildAcad();$('#mAcad').classList.add('open');});
  $('#btnHelp').addEventListener('click',()=>$('#mHelp').classList.add('open'));
  $('#btnSet').addEventListener('click',()=>$('#mSet').classList.add('open'));
  $$('.modal').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close'))m.classList.remove('open');});});
@@ -1238,8 +1360,8 @@ function wire(){
  $('#lcStep').addEventListener('click',()=>$('#lessonCard').classList.toggle('min'));
  $('#lcClose').addEventListener('click',()=>{$('#lessonCard').hidden=true;LES=null;});
  $('#lcSkip').addEventListener('click',()=>{LSTEP++;if(LSTEP>=LESSONS[LES].steps.length){PROG[LES]=1;saveProg();buildAcad();}renderLesson();});
- $('#lcNext').addEventListener('click',()=>startLesson(LES+1));
- $('#lcList').addEventListener('click',()=>$('#mAcad').classList.add('open'));
+ $('#lcNext').addEventListener('click',()=>{const n=nextLesson(LES);if(n!=null)startLesson(n);});
+ $('#lcList').addEventListener('click',()=>{buildAcad();$('#mAcad').classList.add('open');});
  $('#lcPrep').addEventListener('click',async()=>{const b=$('#lcPrep');b.disabled=true;try{await LESSONS[LES].prep();}catch(e){}b.disabled=false;$('#lessonCard').classList.add('min');});
  /* el teclado lo maneja keys.js (teclas configurables) */
  document.addEventListener('gesturestart',e=>e.preventDefault());

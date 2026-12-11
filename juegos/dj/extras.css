@@ -149,3 +149,21 @@ body:has(#lessonCard:not([hidden])),body:has(#pracCard:not([hidden])){padding-bo
 .dsub .cnt{font-size:15px;font-weight:700}
 canvas.ov{height:42px}
 .pad{min-height:30px;font-size:12px}
+
+/* ===== Academia por capítulos y curso a medida ===== */
+.lvH{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline;margin:18px 0 8px;padding-top:12px;border-top:2px solid var(--lc,var(--line))}
+.lvH:first-child{margin-top:4px}
+.lvH.p{--lc:#37e07a}.lvH.m{--lc:#ffcc33}.lvH.a{--lc:#ff4d5e}.lvH.s{--lc:#b8ff3c}
+.lvH b{font-size:17px}
+.lvH small{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:2px}
+.lvN{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--lc)}
+.lvBar{grid-column:1/-1;height:3px;border-radius:2px;background:#26272d;overflow:hidden;margin-top:6px}
+.lvBar i{display:block;height:100%;background:var(--lc)}
+.les.next{outline:2px solid var(--lc,var(--acc));outline-offset:-2px}
+.crs{background:#1b2410;border:1px solid #3d4a1c;border-radius:12px;padding:12px;margin-bottom:6px}
+.crs>b{font-size:16px;color:var(--acc)}
+.crs>small{display:block;color:var(--mut);font-size:12px;margin:2px 0 8px}
+.crs p{font-size:13px;line-height:1.45;margin:6px 0 10px;color:#cfd2da}
+.crsR{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid #2c3818}
+.crsR>span:first-child{font-size:13.5px;line-height:1.35}
+.crsB{display:flex;gap:6px;flex-wrap:wrap}

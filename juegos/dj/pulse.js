@@ -131,7 +131,7 @@ function compat(a,b,da,db){
 }
 
 /* ---------- ESTADO ---------- */
-const C={tPlay:0,tBoth:0,tPhase:0,bpmErr:0,jog:0,pitch:0,eq:0,loop:0,hot:0,xf:0,sync:0,swaps:0,loopWraps:0,loopExit:0,xp:0,err:{beatmatch:0,fase:0,sync:0,eq:0,brusca:0,fraseo:0,energia:0},trans:[]};
+const C={tPlay:0,tBoth:0,tPhase:0,bpmErr:0,jog:0,pitch:0,eq:0,loop:0,hot:0,xf:0,sync:0,swaps:0,loopWraps:0,loopExit:0,fx:0,filt:0,scr:0,xp:0,err:{beatmatch:0,fase:0,sync:0,eq:0,brusca:0,fraseo:0,energia:0},trans:[]};
 const S={mute:false,streak:0,grace:0,mile:0,streaks:[],flamT:0,bmT:0,accT:0,lastNudgeT:-99,nudgePre:0,nudgeEval:false,
  lastPitch:{A:0,B:0},pDir:{A:0,B:0},pTravel:{A:0,B:0},pitchRev:[],epT:{},prevMX:{},lowSt:{A:'o',B:'o'},lowT:{A:{k:-99,o:-99},B:{k:-99,o:-99}},
  trans:null,dom:null,lastSyncT:-99,obsQ:[],cur:null,lastShown:-99,said:{},hist:[],lastPos:{A:0,B:0},lastRec:{},detOpen:false,detT:0,hubT:0};
@@ -179,6 +179,48 @@ function err(type){
   obs(r[0],3,{label:'Practicar',fn:()=>{if(r[1]==='__criterio')openHub('criterio');else startDrill(DRILLS.find(d=>d.id===r[1]));}});}
 }
 
+/* ---------- SENSOR: qué te falta + curso a medida ----------
+   Lee tus fallos de siempre (STATS.err) y las funciones que nunca has usado (STATS.use),
+   y arma una lista corta de lecciones y prácticas. Mientras mezclas, avisa de lo que no estás usando. */
+const SKILLS=[
+ {t:'Igualar el tempo a oído',err:['beatmatch'],les:3,dr:'sinSync'},
+ {t:'Mantener la fase',err:['fase'],les:4,dr:'fase16'},
+ {t:'Mezclar sin depender de SYNC',err:['sync'],les:8,dr:'sinSync'},
+ {t:'Graves y transiciones suaves',err:['eq','brusca'],les:5,dr:'graves'},
+ {t:'Entrar en frase',err:['fraseo'],les:2,dr:'fraseo'},
+ {t:'Criterio de energía entre temas',err:['energia'],les:null,hub:'criterio'},
+];
+const GAPS=[
+ {k:['hot','loop'],les:6,why:'Todavía no usas hot cues ni loops.',live:'Llevas un buen rato mezclando sin hot cues ni loops. ¿Vemos cómo guardar puntos para saltar al instante?'},
+ {k:['fx'],les:19,why:'Todavía no usas Beat FX.',live:'No has usado Beat FX en esta sesión. Un efecto bien puesto esconde el cambio entre temas. ¿Lo practicamos?'},
+ {k:['filt'],les:19,why:'Todavía no tocas el filtro (CFX).',live:'No has tocado el filtro (CFX) en esta sesión. Cerrarlo en el tema que entra suaviza la transición. ¿Lo practicamos?'},
+];
+let gapSaid={},gapT=0;
+function useBump(k){const u=STATS.use||(STATS.use={});const n=u[k]=(u[k]||0)+1;if(n===1||n%25===0)LS.set('dj_pulse_stats',STATS);}
+const usedEver=g=>g.k.reduce((a,k)=>a+((STATS.use||{})[k]||0),0);
+function gapCheck(){
+ const t=T();if(t-gapT<10)return;gapT=t;
+ if(!SES.active||!SES.base)return;
+ if(C.tBoth-(SES.base.tBoth||0)<300)return; // 5 minutos con los dos decks sonando
+ for(let i=0;i<GAPS.length;i++){const g=GAPS[i];if(gapSaid[i])continue;
+  if(g.k.reduce((a,k)=>a+((C[k]||0)-(SES.base[k]||0)),0)>0)continue;
+  gapSaid[i]=1;obs(g.live,2,{label:'Ver lección',fn:()=>startLesson(g.les)});break;}
+}
+function course(){
+ const E=STATS.err||{},items=[];
+ SKILLS.map(s=>({s,n:s.err.reduce((a,k)=>a+(E[k]||0),0)})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,3)
+  .forEach(({s,n})=>items.push({why:`${s.t}: ${n} fallos detectados en tus sesiones`,les:s.les,dr:s.dr,hub:s.hub}));
+ const seen=new Set();GAPS.filter(g=>usedEver(g)===0&&!seen.has(g.les)&&seen.add(g.les)).slice(0,2).forEach(g=>{const same=GAPS.filter(h=>h.les===g.les&&usedEver(h)===0);items.push({why:same.length>1?'Todavía no usas efectos ni el filtro en tus transiciones.':g.why,les:g.les});});
+ return items;
+}
+function courseHTML(){
+ const known=Object.keys(STATS.err||{}).some(k=>STATS.err[k]>0)||Object.keys(STATS.use||{}).length>0,it=known?course():[];
+ if(!it.length){const nx=LESSON_ORDER.find(i=>!PROG[i]);
+  return `<div class="crs"><b>🎯 Tu curso a medida</b><p>${known?'Por ahora no detecto nada que reforzar. Sigue con los capítulos.':'Todavía no tengo datos tuyos. Mezcla una sesión con los dos decks sonando y aquí verás qué practicar primero.'}</p>${nx!=null?`<button class="btn s" data-crs="l" data-id="${nx}">Seguir con: ${esc(LESSONS[nx].t)}</button>`:''}</div>`;}
+ return `<div class="crs"><b>🎯 Tu curso a medida</b><small>Según lo que detecté en tus sesiones</small>`+it.map(x=>`<div class="crsR"><span>${esc(x.why)}</span><span class="crsB">${x.les!=null?`<button class="btn s" data-crs="l" data-id="${x.les}">${PROG[x.les]?'✓ ':''}Lección: ${esc(LESSONS[x.les].t)}</button>`:''}${x.dr?`<button class="btn s" data-crs="d" data-id="${x.dr}">Práctica</button>`:''}${x.hub?`<button class="btn s" data-crs="h" data-id="${x.hub}">Entrenar</button>`:''}</span></div>`).join('')+'</div>';
+}
+function courseGo(k,id){$('#mAcad').classList.remove('open');if(k==='l')startLesson(+id);else if(k==='d')startDrill(DRILLS.find(x=>x.id===id));else openHub(id);}
+
 /* ---------- SESIÓN / INFORME ---------- */
 const SES={active:false,base:null,last:null};
 /* historial de informes: se guarda en este equipo (los 100 más recientes) */
@@ -190,7 +232,7 @@ addEventListener('pagehide',()=>{if(SES.active&&T()-SES.base.t>=120){try{saveRep
 function histCard(){const L=reports(),v=(r,k)=>{const x=r.tech.find(t=>t[0].startsWith(k));return x?x[1]:'—';};
  return `<div class="card"><h4>🗂 Historial de informes <small class="mut">(${L.length})</small></h4>${L.length?L.map((r,i)=>`<div class="kbRow"><span>${r.date.toLocaleString('es-CL',{dateStyle:'medium',timeStyle:'short'})}<br><small class="mut">${fmt(r.dur)} · en fase ${esc(v(r,'Tiempo en fase'))} · tempo ${esc(v(r,'Precisión BPM'))} · cambios de graves ${esc(v(r,'Intercambios'))}</small></span><button class="btn" data-rep="${i}">Ver</button><button class="kbx" data-repdel="${i}" title="Borrar este informe">✕</button></div>`).join(''):'<p class="mut">Aquí quedarán tus informes al terminar cada sesión.</p>'}</div>`;}
 function snap(){const o={};for(const k in C){if(k==='trans')continue;o[k]=typeof C[k]==='object'?{...C[k]}:C[k];}o.transN=C.trans.length;o.setN=SETLOG.length;o.t=T();return o;}
-function startSession(quiet){SES.active=true;SES.base=snap();if(!quiet)toast('Sesión de práctica iniciada',1400);}
+function startSession(quiet){SES.active=true;SES.base=snap();gapSaid={};if(!quiet)toast('Sesión de práctica iniciada',1400);}
 function endSession(){if(!SES.active)return;const r=buildReport(SES.base,'Informe de la sesión');SES.last=r;SES.active=false;SES.base=null;saveReport(r);openReport(r);}
 function buildReport(base,title){
  const d=k=>C[k]-(base[k]||0),de=k=>C.err[k]-(base.err[k]||0),tr=C.trans.slice(base.transN),sl=SETLOG.slice(base.setN);
@@ -269,6 +311,7 @@ function coachContext(){
 /* ---------- EVENTOS DESDE LA APP ---------- */
 function onEv(k){
  if(S.mute)return;
+ if(k==='hotSet'||k==='hotJump')useBump('hot');else if(/^loop[1248]$/.test(k))useBump('loop');else if(k==='fxOn'){C.fx++;useBump('fx');}else if(/^filt[LR]/.test(k)){C.filt++;useBump('filt');}else if(k==='rev'){C.scr++;useBump('scr');}
  if(k==='pitchA'||k==='pitchB')epi('pitch');
  else if(/^nudge/.test(k)){epi('jog');if(!S.nudgeEval&&bothLoaded()&&A.playing&&B.playing){S.nudgePre=phaseErr();}S.nudgeEval=true;S.lastNudgeT=T();if(S.trans)S.trans.jog=true;}
  else if(k==='syncA'||k==='syncB'){C.sync++;S.lastSyncT=T();}
@@ -325,7 +368,7 @@ function tick(){
  // lecciones completadas / cambio de lección
  const pn=Object.keys(PROG).length;if(lastProgN==null)lastProgN=pn;if(pn>lastProgN){xp(60*(pn-lastProgN),'Lección completada');lastProgN=pn;}
  if(LES!==lastLES){lastLES=LES;LB=snap();LB.qz=QZ.ok;}
- obsTick();
+ obsTick();gapCheck();
  if(t-barT>0.3){barT=t;renderBar(false);if(HUB.open&&(HUB.tab!=='coach'||t-S.hubT>1)){S.hubT=t;liveHub();}}
  if(HUB.open&&HUB.tab==='pista')drawCrowd();
  rbTick();midiTick();
@@ -1658,5 +1701,5 @@ function mount(){
 }
 mount();
 ['keydown','keyup'].forEach(t=>document.addEventListener(t,e=>{if(/^(TEXTAREA|SELECT|INPUT)$/.test(e.target.tagName))e.stopImmediatePropagation();},true));
-window.PULSE={anJob,rbSize,_MIDI:MIDI,refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
+window.PULSE={anJob,rbSize,courseHTML,courseGo,course,_MIDI:MIDI,refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
 })();
