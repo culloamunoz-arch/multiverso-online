@@ -138,3 +138,14 @@ button:focus-visible,select:focus-visible,[role=button]:focus-visible{outline:2p
 /* ===== Sin scroll: el espacio de abajo solo se reserva si hay una tarjeta de lección/práctica abierta ===== */
 body{padding-bottom:0}
 body:has(#lessonCard:not([hidden])),body:has(#pracCard:not([hidden])){padding-bottom:110px}
+
+/* ===== Deck estilo cabina (edición 05q): onda grande y cabecera de tema legible ===== */
+.deck{border-top:2px solid var(--c)}
+.dl{width:34px;height:34px;font-size:20px;border-radius:9px}
+.dtitle b{font-size:19px;font-weight:700;letter-spacing:.005em}
+.dtitle small{font-size:12px}
+.dbpm b{font-size:28px;line-height:1}
+.dsub{font-size:13px;margin:7px 0 5px}
+.dsub .cnt{font-size:15px;font-weight:700}
+canvas.ov{height:42px}
+.pad{min-height:30px;font-size:12px}
