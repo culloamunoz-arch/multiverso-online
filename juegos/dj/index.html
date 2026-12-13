@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DECKS · Escuela DJ</title>
+<link rel="icon" href="logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -16,7 +17,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);background:linear-gradient(#141519,#0f1013)}
 .brand{display:flex;align-items:baseline;gap:8px;letter-spacing:.08em}
 .brand b{font-size:18px;font-weight:700}.brand i{font-style:normal;color:var(--acc);font-size:12px;text-transform:uppercase}
-.brand .logo{color:var(--A)}.brand .logo span{color:var(--B)}
+.brand .logo{width:28px;height:28px;align-self:center;margin:-4px -2px -4px -4px}
 .hbtns{display:flex;gap:6px}
 .hb{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px;font-weight:600}
 .hb.acc{background:var(--acc);color:#111;border-color:var(--acc)}
@@ -173,13 +174,22 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
 @keyframes win{0%{box-shadow:0 0 0 0 var(--acc)}100%{box-shadow:0 0 0 18px transparent}}
 #toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#000e;border:1px solid #333;border-radius:10px;padding:10px 14px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
 #toast.show{opacity:1}
-#startOv{position:fixed;inset:0;z-index:70;background:radial-gradient(circle at 50% 30%,#1e2026,#08090a);display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
-#startOv .in{max-width:460px}
-#startOv h1{font-size:34px;margin:0 0 4px;letter-spacing:.06em}
-#startOv h1 span{color:var(--A)}#startOv h1 em{color:var(--B);font-style:normal}
-#startOv p{color:#aeb0b9;line-height:1.5;font-size:15px}
-#startBtn{margin-top:14px;background:var(--acc);color:#111;border:none;border-radius:40px;padding:16px 34px;font-size:18px;font-weight:700;letter-spacing:.05em}
-#startOv small{display:block;color:var(--mut);margin-top:14px;font-size:12px}
+/* apertura en el navegador (la app de Mac usa desktop/splash.html) */
+#startOv{position:fixed;inset:0;z-index:70;background:#0b0c0e;transition:opacity .45s ease}
+#startOv.out{opacity:0;pointer-events:none}
+#startBtn{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:none;border:0;padding:24px;color:#eef0f5;font:inherit;cursor:default}
+#startOv svg{width:clamp(128px,22vmin,200px);height:auto;display:block}
+#startOv .sp-name{margin-top:34px;font-size:clamp(34px,6vmin,52px);font-weight:700;letter-spacing:.34em;text-indent:.34em;line-height:1}
+#startOv .sp-sub{margin-top:14px;font-size:13px;letter-spacing:.22em;text-indent:.22em;color:#8b8f9b}
+#startOv .sp-msg{min-height:18px;margin-top:40px;font-size:13px;color:#8b8f9b}
+#startOv path{stroke-dasharray:1 2;animation:sp-draw .7s cubic-bezier(.6,0,.2,1) both}
+#startOv .m-in{animation-delay:.14s}
+#startOv .m-head{animation-delay:.42s;animation-duration:.45s}
+#startOv .sp-name,#startOv .sp-sub{animation:sp-in .6s .55s both}
+@keyframes sp-draw{from{stroke-dashoffset:1;opacity:0}8%{opacity:1}to{stroke-dashoffset:0}}
+@keyframes sp-in{from{opacity:0}to{opacity:1}}
+#startOv[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){#startOv,#startOv *{animation:none!important;transition:none!important}}
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid #555;border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
 /* responsive: phones / small tablets */
@@ -218,7 +228,7 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
 </head>
 <body>
 <header>
- <div class="brand"><span class="logo">◉<span>◉</span></span><b>DECKS</b><i>escuela dj</i></div>
+ <div class="brand"><img class="logo" src="logo.svg" alt=""><b>DECKS</b><i>escuela dj</i></div>
  <div class="hbtns">
   <button class="hb acc" id="btnAcad">🎓 Academia</button>
   <button class="hb" id="btnSet" aria-label="Ajustes">⚙</button>
@@ -298,13 +308,14 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
  <p>• En iPhone, desactiva el modo silencio para escuchar.<br>• Gira el teléfono en horizontal o usa tablet/PC para más espacio.<br>• Para pre-escucha real usa audífonos y activa “Audífonos divididos” en Ajustes.</p>
 </div></div>
 
-<div id="startOv"><div class="in">
- <h1><span>◉</span> DECKS <em>◉</em></h1>
- <p>Dos tornamesas, un mezclador y una academia que te enseña a mezclar paso a paso.<br>Funciona en celular, tablet y computador.</p>
- <button id="startBtn">ENCENDER</button>
- <small>Usa audífonos o parlantes para sentir los graves. En iPhone, quita el modo silencio.</small>
-</div></div>
+<div id="startOv"><button id="startBtn" aria-label="Abrir DECKS">
+ <svg viewBox="150 150 724 724" aria-hidden="true"><path class="m-out" d="M434 236.8A286 286 0 0 0 434 787.2" fill="none" stroke="#ff7a1a" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-in" d="M434 367.7A164 164 0 0 0 434 656.3" fill="none" stroke="#ff7a1a" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-out" d="M590 236.8A286 286 0 0 1 590 787.2" fill="none" stroke="#29b6ff" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-in" d="M590 367.7A164 164 0 0 1 590 656.3" fill="none" stroke="#29b6ff" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-head" d="M512 182V842" stroke="#b8ff3c" stroke-width="48" stroke-linecap="round" pathLength="1"/></svg>
+ <span class="sp-name">DECKS</span>
+ <span class="sp-sub">Escuela DJ</span>
+ <span class="sp-msg" id="spMsg" role="status"></span>
+</button></div>
 <div id="toast"></div>
+<script>if(window.DECKSNATIVE&&DECKSNATIVE.ready)document.getElementById('startOv').hidden=true;</script>
 
 <script>
 'use strict';
@@ -1453,13 +1464,20 @@ function frame(t){
 A=decks.A=new Deck('A','#ff7a1a');B=decks.B=new Deck('B','#29b6ff');
 A.ui();B.ui();buildLoader();buildAcad();wire();syncSettingsUI();
 $('#startBtn').addEventListener('click',async()=>{
- const btn=$('#startBtn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> ENCENDIENDO';
- try{await initAudio();}catch(e){btn.textContent='Tu navegador no soporta audio web';return;}
- $('#startOv').style.display='none';A.resize();B.resize();requestAnimationFrame(frame);
+ $('#startBtn').disabled=true;$('#spMsg').textContent='';
+ try{await initAudio();}catch(e){$('#spMsg').textContent='Este navegador no puede reproducir audio';$('#startOv').hidden=false;if(window.DECKSNATIVE&&DECKSNATIVE.ready)DECKSNATIVE.ready();return;}
+ {const ov=$('#startOv');ov.classList.add('out');setTimeout(()=>ov.style.display='none',450);}A.resize();B.resize();requestAnimationFrame(frame);
  if(!workletOK)console.log('Usando ScriptProcessor (modo compatibilidad)');
  try{fetch('version.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const e=document.getElementById('verTxt');if(e&&j&&j.v)e.textContent='DECKS · Escuela DJ — edición '+j.v+(window.process||/Electron/.test(navigator.userAgent)?' (app de escritorio)':'');}).catch(()=>{});}catch(e){}
  if(SET.hideDemos){toast('Listo. Carga tu música en cada deck (⏏ LOAD o agrega una carpeta).',3500);}
  else try{await loadDemo(A,'d2');await loadDemo(B,'d3');toast('Listo: “Valparaíso” en A y “Atacama” en B. Abre 🎓 Academia para empezar.',3500);}catch(e){}
+ if(window.DECKSNATIVE&&DECKSNATIVE.ready)DECKSNATIVE.ready(); // ya cargó: que aparezca la ventana
+});
+/* La app de Mac abre sola. El navegador exige un gesto para dar sonido: basta un clic o una tecla. */
+window.addEventListener('load',()=>{
+ if(window.DECKSNATIVE)$('#startBtn').click();
+ else setTimeout(()=>{const b=$('#startBtn');if(b.disabled)return;$('#spMsg').textContent='Haz clic o pulsa una tecla para entrar';b.style.cursor='pointer';b.focus({preventScroll:true});
+  addEventListener('keydown',()=>b.click(),{once:true});},1100);
 });
 </script>
 <script src="pulse.js"></script>
@@ -1468,5 +1486,6 @@ $('#startBtn').addEventListener('click',async()=>{
 <script src="size.js"></script>
 <script src="smart.js"></script>
 <script src="assist.js"></script>
+<script src="session.js"></script>
 </body>
 </html>

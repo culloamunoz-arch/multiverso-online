@@ -19,6 +19,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "tags.js",
+      "splash.html",
       "app/**"
     ],
     "mac": {

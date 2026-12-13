@@ -1,6 +1,7 @@
 const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain,dialog,screen,systemPreferences}=require('electron');
 const {spawn,execFile}=require('child_process');const fs=require('fs');
 const path=require('path');const {pathToFileURL}=require('url');
+const tags=require('./tags');
 
 // Esquema propio "app://" = contexto seguro (necesario para Web MIDI y audio)
 protocol.registerSchemesAsPrivileged([{scheme:'app',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
@@ -9,39 +10,97 @@ app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 const ROOT=path.join(__dirname,'app');
 const OK=new Set(['midi','midiSysex','speaker-selection','media','audioCapture']);
 
+/* Apertura como la de rekordbox: primero solo el logo, sin ventana; la app aparece ya cargada. */
+let splash=null;
+function createSplash(){
+  splash=new BrowserWindow({width:320,height:320,center:true,frame:false,transparent:true,hasShadow:false,resizable:false,
+    movable:false,minimizable:false,maximizable:false,fullscreenable:false,focusable:false,skipTaskbar:true,alwaysOnTop:true,show:false,
+    webPreferences:{sandbox:true,contextIsolation:true}});
+  splash.once('ready-to-show',()=>{if(splash)splash.showInactive();});
+  splash.loadFile(path.join(__dirname,'splash.html'));
+}
+let reveal=null; // muestra la ventana principal cuando avisa que terminó de cargar
+ipcMain.on('app:ready',()=>{if(reveal)reveal();});
+
 function createWindow(){
+  const first=!BrowserWindow.getAllWindows().length,t0=Date.now();
+  if(first)createSplash();
+  const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const w=new BrowserWindow({
-    width:1480,height:920,minWidth:1000,minHeight:640,backgroundColor:'#0e0f12',
+    x:area.x,y:area.y,width:area.width,height:area.height, // entra completa en la pantalla
+    minWidth:1000,minHeight:640,backgroundColor:'#0b0c0e',show:false,
     title:'DECKS · Escuela DJ',
     webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}
   });
+  let shown=false;
+  const show=()=>{
+    if(shown)return;shown=true;reveal=null;clearTimeout(guard);
+    setTimeout(async()=>{ // el logo se alcanza a ver completo antes de irse
+      const s=splash;splash=null;
+      if(s&&!s.isDestroyed()){await s.webContents.executeJavaScript("document.body.style.opacity=0").catch(()=>{});await new Promise(r=>setTimeout(r,260));}
+      if(!w.isDestroyed())w.show();
+      if(s&&!s.isDestroyed())s.destroy();
+    },Math.max(0,1600-(Date.now()-t0)));
+  };
+  const guard=setTimeout(show,8000); // si algo falla al cargar, igual se abre
+  reveal=show;w.webContents.once('did-fail-load',show);w.webContents.once('render-process-gone',show);
   restoreOnReload(w);
   w.loadURL('app://decks/index.html');
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return{action:'deny'};});
   return w;
 }
 
-/* ---- asistente de rekordbox: ventana angosta, movible y (opcional) siempre encima ---- */
-let fullBounds=null,wasMax=false;
+/* ---- asistente de rekordbox: widget pequeño, movible y siempre visible ---- */
+const WSIZE={mini:[260,232],normal:[300,560],full:[340,800]};
+const wFile=()=>path.join(app.getPath('userData'),'widget.json');
+const wRead=()=>{try{return JSON.parse(fs.readFileSync(wFile(),'utf8'));}catch(e){return {};}};
+const wSave=o=>{try{fs.writeFileSync(wFile(),JSON.stringify({...wRead(),...o}));}catch(e){}};
+let fullBounds=null,wasMax=false,wSizeName='normal',wCorner=0,wBusy=0;
+/* deja la ventana dentro de la pantalla */
+function fitIn(b){const a=screen.getDisplayMatching(b).workArea;b.width=Math.min(b.width,a.width);b.height=Math.min(b.height,a.height);
+  b.x=Math.max(a.x,Math.min(b.x,a.x+a.width-b.width));b.y=Math.max(a.y,Math.min(b.y,a.y+a.height-b.height));return b;}
+/* cambia de tamaño sin despegarse del borde en que estaba */
+function resized(cur,name){
+  const a=screen.getDisplayMatching(cur).workArea,[width,height]=WSIZE[name];
+  const right=cur.x+cur.width/2>a.x+a.width/2,low=cur.y+cur.height/2>a.y+a.height/2;
+  return fitIn({x:right?cur.x+cur.width-width:cur.x,y:low?cur.y+cur.height-height:cur.y,width,height});
+}
+function wMoved(w){if(!fullBounds||Date.now()<wBusy)return;const b=w.getBounds();wSave({x:b.x,y:b.y,[wSizeName]:[b.width,b.height]});}
+function wSet(w,b){wBusy=Date.now()+700;w.setBounds(b);wSave({x:b.x,y:b.y});}
 ipcMain.handle('win:assist',(e,o)=>{
   const w=BrowserWindow.fromWebContents(e.sender);if(!w)return false;
   const float=pin=>{w.setAlwaysOnTop(pin,'floating');if(process.platform==='darwin')w.setVisibleOnAllWorkspaces(pin,{visibleOnFullScreen:true,skipTransformProcessType:true});};
   if(o&&o.on){
+    const saved=wRead();
     if(!fullBounds){
       if(w.isFullScreen())w.setFullScreen(false);
       wasMax=w.isMaximized();if(wasMax)w.unmaximize();
       fullBounds=w.getBounds();
-      const a=screen.getDisplayMatching(fullBounds).workArea,width=390,height=Math.min(860,a.height);
-      w.setMinimumSize(300,420);w.setBounds({x:a.x+a.width-width,y:a.y,width,height});
+      wSizeName=WSIZE[o.size]?o.size:'normal';
+      const a=screen.getDisplayMatching(fullBounds).workArea,[width,height]=saved[wSizeName]||WSIZE[wSizeName];
+      w.setMinimumSize(220,200);
+      // donde la dejaste la última vez; si no, arriba a la derecha
+      wSet(w,fitIn({x:saved.x!=null?saved.x:a.x+a.width-width,y:saved.y!=null?saved.y:a.y,width,height}));
+    }else if(o.size&&WSIZE[o.size]&&o.size!==wSizeName){
+      wSizeName=o.size;const next=resized(w.getBounds(),wSizeName),own=saved[wSizeName];
+      if(own){next.width=own[0];next.height=own[1];}
+      wSet(w,fitIn(next));
+    }
+    if(o.corner){
+      const b=w.getBounds(),a=screen.getDisplayMatching(b).workArea;wCorner=(wCorner+1)%4;
+      wSet(w,{...b,x:wCorner===1||wCorner===0?a.x+a.width-b.width:a.x,y:wCorner===1||wCorner===2?a.y+a.height-b.height:a.y});
     }
     float(!!o.pin);
   }else if(fullBounds){
-    float(false);w.setBounds(fullBounds);w.setMinimumSize(1000,640);if(wasMax)w.maximize();fullBounds=null;
+    float(false);const back=fullBounds;fullBounds=null;w.setMinimumSize(1000,640);w.setBounds(back);if(wasMax)w.maximize();
   }
   return true;
 });
-// al recargar la página se sale del modo asistente: la ventana vuelve a su tamaño
-function restoreOnReload(w){w.webContents.on('did-start-loading',()=>{if(fullBounds){w.setAlwaysOnTop(false);w.setBounds(fullBounds);w.setMinimumSize(1000,640);fullBounds=null;}});}
+function restoreOnReload(w){
+  w.on('move',()=>wMoved(w));w.on('resize',()=>wMoved(w));
+  // al recargar la página se sale del modo asistente: la ventana vuelve a su tamaño
+  w.webContents.on('did-start-loading',()=>{if(fullBounds){const back=fullBounds;fullBounds=null;w.setAlwaysOnTop(false);w.setMinimumSize(1000,640);w.setBounds(back);}});
+}
 ipcMain.handle('mic:access',()=>process.platform==='darwin'?systemPreferences.askForMediaAccess('microphone'):true);
 
 /* ---- puente nativo de audífonos: lanza decks-hp y le pasa el audio por stdin ---- */
@@ -104,6 +163,7 @@ ipcMain.handle('dir:pick',async e=>{
   fs.writeFileSync(rootsFile(),JSON.stringify([...new Set([...roots(),root])]));
   return {name:path.basename(root),files:out};
 });
+ipcMain.handle('lib:tags',()=>tags.scan(roots())); // BPM y tono según las etiquetas de tu música
 // solo entrega audio que esté dentro de una carpeta elegida por el usuario
 ipcMain.handle('file:read',async(e,p)=>{
   const f=path.resolve(String(p));
