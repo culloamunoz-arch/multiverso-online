@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>DECKS</title>
+<style>
+/* apertura: solo el símbolo, flotando sobre el escritorio */
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;cursor:default;user-select:none}
+body{display:grid;place-items:center;transition:opacity .25s ease}
+svg{width:210px;height:210px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)) drop-shadow(0 10px 22px rgba(0,0,0,.45))}
+path{stroke-dasharray:1 2;animation:draw .7s cubic-bezier(.6,0,.2,1) both}
+.m-in{animation-delay:.14s}
+.m-head{animation-delay:.42s;animation-duration:.45s}
+@keyframes draw{from{stroke-dashoffset:1;opacity:0}8%{opacity:1}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){path{animation:none}body{transition:none}}
+</style>
+<svg viewBox="150 150 724 724" aria-hidden="true"><path class="m-out" d="M434 236.8A286 286 0 0 0 434 787.2" fill="none" stroke="#ff7a1a" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-in" d="M434 367.7A164 164 0 0 0 434 656.3" fill="none" stroke="#ff7a1a" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-out" d="M590 236.8A286 286 0 0 1 590 787.2" fill="none" stroke="#29b6ff" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-in" d="M590 367.7A164 164 0 0 1 590 656.3" fill="none" stroke="#29b6ff" stroke-width="64" stroke-linecap="round" pathLength="1"/><path class="m-head" d="M512 182V842" stroke="#b8ff3c" stroke-width="48" stroke-linecap="round" pathLength="1"/></svg>

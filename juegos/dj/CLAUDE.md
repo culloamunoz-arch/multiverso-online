@@ -13,7 +13,7 @@ La edición 05k mezcló 45 minutos seguidos con una DDJ-FLX4 y se sintió muy se
 
 ## Estructura
 
-Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`.
+Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`, `assist.js`, `session.js`.
 
 | Archivo | Qué hace |
 |---|---|
@@ -23,9 +23,12 @@ Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<sty
 | `keys.js` | Teclado para usar DECKS sin controladora, asignable y guardado en `localStorage` (`dj_keys`) |
 | `size.js` | Ajuste de la interfaz a la pantalla (`dj_size`) |
 | `smart.js` | Smart CFX, Smart Fader y transición automática; no depende de Rekordbox |
+| `assist.js` | Asistente de rekordbox: ventana angosta, FLX4 en solo escucha y BPM/tono por micrófono |
+| `session.js` | Registro e informe de las sesiones del asistente (`dj_assist_log`) |
+| `logo.svg` | Símbolo de DECKS (deck A, deck B y cabezal); el ícono de la app de Mac es `desktop/build/icon.png`, el mismo dibujo a 1024px |
 | `extras.css` | Se carga después de todo: úsalo para ajustes visuales sin tocar el CSS base |
 | `fonts/` | Chakra Petch y JetBrains Mono locales (funcionan sin internet) |
-| `desktop/` | Envoltorio Electron: `main.js`, `preload.js`, `prepare.js`, ayudante nativo CoreAudio en `native/` |
+| `desktop/` | Envoltorio Electron: `main.js`, `preload.js`, `splash.html` (apertura: solo el logo), `tags.js` (BPM y tono de las etiquetas), `prepare.js`, ayudante nativo CoreAudio en `native/` |
 
 Detalles que ya mordieron:
 - `desktop/prepare.js` copia una lista fija de archivos a `desktop/app/`. Si añades un archivo que la app necesita, agrégalo ahí (así se hizo con `fonts/`).
