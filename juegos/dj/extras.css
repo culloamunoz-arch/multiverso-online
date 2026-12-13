@@ -44,7 +44,7 @@ body.kbhint [data-kb]::before{content:attr(data-kb);position:absolute;top:1px;le
 body.kbhint .fader[data-kb]::before{top:-2px;left:50%;transform:translateX(-50%)}
 .kbhit{filter:brightness(1.6)}
 
-/* ===== Vista Rekordbox: mezclador completo, igual que en Clásica ===== */
+/* ===== Vista Rekordbox: mezclador completo ===== */
 body.rb #mixer{width:310px}
 body.rb:not(.mx-compact):not(.mx-hidden) .chf{height:136px}
 body.rb:not(.mx-compact):not(.mx-hidden) .mc{padding-top:8px;gap:6px}
@@ -69,10 +69,12 @@ body.rb:not(.mx-compact):not(.mx-hidden) .fxs{padding:5px;margin-bottom:5px}
 body.rb:not(.mx-compact):not(.mx-hidden) .fxh{margin-bottom:3px}
 
 /* ===== Tamaño de la pantalla ===== */
-:root{--sz:1;--mxz:1;--wh:70px}
+:root{--sz:1;--mxz:1;--wh:156px}
 #stage{zoom:var(--sz);max-width:calc(1500px / var(--sz))}
 #mixer{zoom:var(--mxz)}
 #waveWrap #waves{height:var(--wh)}
+/* SHIFT + LOAD 2: biblioteca a pantalla completa */
+body.rb.rb-full #stage,body.rb.rb-full #coach{display:none}
 body.rb #rbBrowser{min-height:var(--rbh,280px)}
 body.hide-coach #coach{display:none}
 body.hide-bar #pulseBar{display:none}
@@ -167,3 +169,49 @@ canvas.ov{height:42px}
 .crsR{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid #2c3818}
 .crsR>span:first-child{font-size:13.5px;line-height:1.35}
 .crsB{display:flex;gap:6px;flex-wrap:wrap}
+
+/* botones de zoom del lector: más grandes y visibles */
+.wzoom button{width:34px;height:28px;font-size:17px;font-weight:700;background:#000d;border-color:#777}
+
+/* ---------- asistente de rekordbox ---------- */
+#assist{display:none}
+body.assist{overflow:hidden}
+body.assist #assist{display:block;position:fixed;inset:0;z-index:900;overflow:auto;background:#0b0c0e;color:#e9ebf0;padding:10px 12px 24px;font-size:13px}
+body.assist #toast{z-index:950}
+#assist button,#assist select,#assist input{font:inherit;color:inherit;background:#17181d;border:1px solid #3a3c45;border-radius:8px;padding:8px 10px;min-width:0}
+#assist button{font-weight:600;cursor:pointer}
+#assist h3{margin:16px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a9eab}
+#assist p{margin:6px 0}
+#assist input{width:100%}
+.as-top{display:flex;gap:6px;align-items:center}
+.as-top b{flex:1;font-size:14px}
+#assist #asPin{opacity:.45}
+#assist #asPin.on{opacity:1;border-color:#b8ff3c}
+#assist .as-exit,#assist .as-main{background:#b8ff3c;border-color:#b8ff3c;color:#111}
+.as-now{display:flex;gap:18px;align-items:flex-end;margin-top:12px;font-variant-numeric:tabular-nums}
+.as-now span{display:block;font:700 46px/1 'JetBrains Mono',monospace}
+.as-now span.dim{color:#777b87}
+.as-now small{color:#9a9eab;font-size:10px;letter-spacing:.1em}
+#asDot{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#22242b;flex:none}
+#asDot.on{background:#b8ff3c}
+.as-meter{height:5px;background:#1b1c22;border-radius:3px;margin:8px 0;overflow:hidden}
+.as-meter i{display:block;height:100%;width:0;background:#29b6ff}
+.as-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+.as-row select{flex:1}
+.as-phrase{flex:1;font-weight:600;font-variant-numeric:tabular-nums}
+.as-phrase.soon{color:#ff7a1a}
+#asTips .bad,#asTips .warn{padding:8px 10px;border-radius:8px;font-weight:700}
+#asTips .bad{background:#4a121a;color:#ffd5da}
+#asTips .warn{background:#43330a;color:#ffe7a3}
+#assist .as-trk{display:block;width:100%;text-align:left;background:#14151a;border:1px solid #2a2c34;border-radius:8px;padding:7px 10px;margin-top:5px}
+.as-trk b{display:block}
+.as-trk small,.as-cur small{color:#9a9eab}
+#assist .as-cur button{padding:2px 8px}
+#asFeed{list-style:none;margin:0;padding:0}
+#asFeed li{padding:3px 0;border-bottom:1px solid #1d1f25}
+#asFeed li:first-child{color:#b8ff3c;font-weight:700}
+#asShift{margin-top:14px;border:1px solid #2a2c34;border-radius:8px;padding:8px 10px}
+#asShift.held{border-color:#ff7a1a}
+#asShift dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:8px 0 0}
+#asShift dt{font-weight:700}
+#asShift dd{margin:0;color:#c6c9d2}

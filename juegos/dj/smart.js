@@ -223,12 +223,14 @@ setInterval(()=>{try{if(!A||!B)return;DeckStates.tick();mount();}catch(e){}},150
 // Las luces de la FLX4 responden a la misma nota que envía cada botón: se devuelve el estado a las teclas aprendidas.
 const ledSent={};
 function sendKeys(act,on,force){
+ if(window.ASSIST&&ASSIST.on)return;
  const M=window.PULSE&&PULSE._MIDI;if(!M||!M.outs||!M.outs.length)return;
  Object.keys(M.map).forEach(k=>{if(M.map[k]!==act)return;const [st,d1]=k.split(':').map(x=>parseInt(x,16)),id=act+k;
   if(ledSent[id]===on&&!force)return;ledSent[id]=on;M.outs.forEach(o=>{try{o.send([st,d1,on?0x7F:0]);}catch(e){}});});
 }
 let lastForce=0;
 function refLeds(){
+ if(window.ASSIST&&ASSIST.on)return;
  const t=performance.now(),force=t-lastForce>3000;if(force)lastForce=t;
  sendKeys('smart',SMART.cfxOn,force);sendKeys('sfader',SMART.fader.enabled,force);
  // BEAT FX ON/OFF: parpadea al compás mientras el efecto está activo (en pantalla y en la FLX4)

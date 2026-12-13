@@ -8,8 +8,8 @@ const $=(s,r=document)=>r.querySelector(s);
 const LSget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
 const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const DEF={fit:true,scale:1,wave:104,mixer:1,hideCoach:false,hideBar:false};
-const _st=LSget('dj_size',{});if(_st.wave===70)delete _st.wave; // 70 era el valor por defecto anterior: pasa al nuevo
+const DEF={fit:true,scale:1,wave:156,mixer:1,hideCoach:false,hideBar:false};
+const _st=LSget('dj_size',{});if(_st.wave===70||_st.wave===104)delete _st.wave; // 70 y 104 eran valores por defecto anteriores: pasan al nuevo
 const S=Object.assign({},DEF,_st);
 let cur=1,raf=0;
 
@@ -53,7 +53,7 @@ function build(){
  <p class="mut" style="font-size:13px;line-height:1.5">Ajusta qué tan grande se ve cada parte para ver todo sin hacer scroll. Se guarda en este equipo.</p>
  <div class="tg"><div>Ajuste automático<small>Reduce o amplía todo para que quepa en la ventana.</small></div><button class="sw2 ${S.fit?'on':''}" id="szFit"></button></div>
  <div class="szr"><label>Tamaño general <b id="szScV">${Math.round((S.fit?cur:S.scale)*100)}%</b></label><input type="range" id="szSc" min="50" max="140" step="1" value="${Math.round((S.fit?cur:S.scale)*100)}" ${S.fit?'disabled':''}></div>
- <div class="szr"><label>Onda superior (alto) <b id="szWV">${S.wave}px</b></label><input type="range" id="szW" min="36" max="200" step="2" value="${S.wave}"></div>
+ <div class="szr"><label>Onda superior (alto) <b id="szWV">${S.wave}px</b></label><input type="range" id="szW" min="80" max="260" step="2" value="${S.wave}"></div>
  <div class="szr"><label>Mezclador central (extra sobre el ajuste automático) <b id="szMV">${Math.round(S.mixer*100)}%</b></label><input type="range" id="szM" min="60" max="130" step="1" value="${Math.round(S.mixer*100)}"></div>
  <div class="tg"><div>Ocultar barra de consejos<small>La franja con el medidor de fase y el texto del coach.</small></div><button class="sw2 ${S.hideCoach?'on':''}" id="szHc"></button></div>
  <div class="tg"><div>Ocultar barra de estado<small>La fila con tonalidad, Salida, Spotify y nivel.</small></div><button class="sw2 ${S.hideBar?'on':''}" id="szHb"></button></div>
