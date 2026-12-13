@@ -26,7 +26,7 @@
       "identity": null,
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Para leer tus listas desde la app Música.",
-        "NSMicrophoneUsageDescription": "Para listar y elegir las salidas de audio (monitores y audífonos)."
+        "NSMicrophoneUsageDescription": "Para elegir las salidas de audio y, en el Asistente de rekordbox, escuchar la música y estimar BPM y tono. No se graba nada."
       }
     },
     "artifactName": "DECKS-Escuela-DJ-${version}-${arch}.${ext}",

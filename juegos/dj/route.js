@@ -23,7 +23,7 @@ const R={
 };
 
 /* ---------- grafo de 4 canales (función pura: se puede probar con un OfflineAudioContext) ---------- */
-function build4(c,mstSrc,cueSrc){
+function build4(c,mstSrc,cueSrc,mkLim){
  const g={};
  g.mst=c.createGain();
  g.spM=c.createChannelSplitter(2);
@@ -34,7 +34,7 @@ function build4(c,mstSrc,cueSrc){
  g.out=c.createGain();
  mstSrc.connect(g.mst);g.mst.connect(g.spM);g.spM.connect(g.m4,0,0);g.spM.connect(g.m4,1,1);      // 1-2 monitores
  cueSrc.connect(g.cueMix);mstSrc.connect(g.mstMix);g.cueMix.connect(g.hp);g.mstMix.connect(g.hp);   // mezcla de audífonos
- g.hp.connect(g.spC);g.spC.connect(g.m4,0,2);g.spC.connect(g.m4,1,3);                              // 3-4 audífonos
+ g.hpL=mkLim?mkLim(c):c.createGain();g.hp.connect(g.hpL);g.hpL.connect(g.spC);g.spC.connect(g.m4,0,2);g.spC.connect(g.m4,1,3);                              // 3-4 audífonos
  g.m4.connect(g.out);
  return g;
 }
@@ -42,11 +42,11 @@ function build4(c,mstSrc,cueSrc){
 /* ---------- inicialización (la llama initAudio de index.html) ---------- */
 function init(){
  const c=ctx;
- R.g=build4(c,limiter,cueBus);
+ R.g=build4(c,limiter,cueOut,makeLimiter);
  try{R.hpDest=c.createMediaStreamDestination();}catch(e){R.hpDest=null;}
  // medidores L/R de monitores y audífonos (la mezcla de audífonos existe siempre, aunque no salga por 3-4)
  const mk=(src)=>{const sp=c.createChannelSplitter(2),a=c.createAnalyser(),b=c.createAnalyser();a.fftSize=b.fftSize=512;src.connect(sp);sp.connect(a,0);sp.connect(b,1);return[a,b,new Float32Array(512)];};
- R.mM=mk(limiter);R.mP=mk(R.g.hp);
+ R.mM=mk(limiter);R.mP=mk(R.g.hpL);
  if(R.mode==null)R.mode=(typeof SET!=='undefined'&&SET.split)?'split':'stereo';
  if(c.addEventListener){try{c.addEventListener('sinkchange',()=>{apply();if($('#mRoute.open'))render();});}catch(e){}}
  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener){
@@ -90,23 +90,23 @@ function apply(){
  // modo estéreo / dividido (cadena original)
  outNormal.gain.value=(m==='stereo'||m==='dual'||m==='native')?1:0;
  splitG.gain.value=m==='split'?1:0;
- monoM.gain.value=mixMst*vol;cueMono.gain.value=mixCue*vol;
+ smooth(monoM.gain,mixMst*vol);smooth(cueMono.gain,mixCue*vol);
  // modo 4 canales
  const g=R.g;
  g.mst.gain.value=1;
  const soloCue=R.phMix==='cue'||m==='native'; // en el puente nativo el master llegaría con retraso (eco): audífonos solo CUE
- g.cueMix.gain.value=soloCue?1:mixCue;
- g.mstMix.gain.value=soloCue?0:mixMst;
- g.hp.gain.value=vol;
+ smooth(g.cueMix.gain,soloCue?1:mixCue);
+ smooth(g.mstMix.gain,soloCue?0:mixMst);
+ smooth(g.hp.gain,vol);
  // audífonos por otra salida: la mezcla de audífonos va a un segundo dispositivo
  if(R.hpDest){
   if(m==='dual'){
-   try{g.hp.connect(R.hpDest);}catch(e){}
+   try{g.hpL.connect(R.hpDest);}catch(e){}
    if(!R.hpEl){R.hpEl=new Audio();R.hpEl.autoplay=true;R.hpEl.srcObject=R.hpDest.stream;}
    R.hpEl.setSinkId(R.hpSink).then(()=>R.hpEl.play()).catch(e=>{R.err='No pude usar esa salida para los audífonos: '+(e&&e.message||e);if($('#mRoute.open'))render();});
-  }else{try{g.hp.disconnect(R.hpDest);}catch(e){}if(R.hpEl)R.hpEl.pause();}
+  }else{try{g.hpL.disconnect(R.hpDest);}catch(e){}if(R.hpEl)R.hpEl.pause();}
  }
- if(R.natNode){if(m==='native'){try{g.hp.connect(R.natNode);}catch(e){}}else{try{g.hp.disconnect(R.natNode);}catch(e){}}}
+ if(R.natNode){if(m==='native'){try{g.hpL.connect(R.natNode);}catch(e){}}else{try{g.hpL.disconnect(R.natNode);}catch(e){}}}
  R.natOn=(m==='native');
  try{g.out.disconnect();}catch(e){}
  if(m==='flx4'){setDest(4);g.out.connect(ctx.destination);g.out.gain.value=1;}

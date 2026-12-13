@@ -1,4 +1,4 @@
-const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain,dialog}=require('electron');
+const {app,BrowserWindow,protocol,net,session,shell,Menu,ipcMain,dialog,screen,systemPreferences}=require('electron');
 const {spawn,execFile}=require('child_process');const fs=require('fs');
 const path=require('path');const {pathToFileURL}=require('url');
 
@@ -15,10 +15,34 @@ function createWindow(){
     title:'DECKS · Escuela DJ',
     webPreferences:{backgroundThrottling:false,contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}
   });
+  restoreOnReload(w);
   w.loadURL('app://decks/index.html');
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return{action:'deny'};});
   return w;
 }
+
+/* ---- asistente de rekordbox: ventana angosta, movible y (opcional) siempre encima ---- */
+let fullBounds=null,wasMax=false;
+ipcMain.handle('win:assist',(e,o)=>{
+  const w=BrowserWindow.fromWebContents(e.sender);if(!w)return false;
+  const float=pin=>{w.setAlwaysOnTop(pin,'floating');if(process.platform==='darwin')w.setVisibleOnAllWorkspaces(pin,{visibleOnFullScreen:true,skipTransformProcessType:true});};
+  if(o&&o.on){
+    if(!fullBounds){
+      if(w.isFullScreen())w.setFullScreen(false);
+      wasMax=w.isMaximized();if(wasMax)w.unmaximize();
+      fullBounds=w.getBounds();
+      const a=screen.getDisplayMatching(fullBounds).workArea,width=390,height=Math.min(860,a.height);
+      w.setMinimumSize(300,420);w.setBounds({x:a.x+a.width-width,y:a.y,width,height});
+    }
+    float(!!o.pin);
+  }else if(fullBounds){
+    float(false);w.setBounds(fullBounds);w.setMinimumSize(1000,640);if(wasMax)w.maximize();fullBounds=null;
+  }
+  return true;
+});
+// al recargar la página se sale del modo asistente: la ventana vuelve a su tamaño
+function restoreOnReload(w){w.webContents.on('did-start-loading',()=>{if(fullBounds){w.setAlwaysOnTop(false);w.setBounds(fullBounds);w.setMinimumSize(1000,640);fullBounds=null;}});}
+ipcMain.handle('mic:access',()=>process.platform==='darwin'?systemPreferences.askForMediaAccess('microphone'):true);
 
 /* ---- puente nativo de audífonos: lanza decks-hp y le pasa el audio por stdin ---- */
 let hp=null;
