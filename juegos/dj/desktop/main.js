@@ -51,7 +51,7 @@ function createWindow(){
 }
 
 /* ---- asistente de rekordbox: widget pequeño, movible y siempre visible ---- */
-const WSIZE={mini:[260,232],normal:[300,560],full:[340,800]};
+const WSIZE={mini:[260,310],normal:[300,660],full:[340,860]};
 const wFile=()=>path.join(app.getPath('userData'),'widget.json');
 const wRead=()=>{try{return JSON.parse(fs.readFileSync(wFile(),'utf8'));}catch(e){return {};}};
 const wSave=o=>{try{fs.writeFileSync(wFile(),JSON.stringify({...wRead(),...o}));}catch(e){}};

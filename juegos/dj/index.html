@@ -602,10 +602,10 @@ async function renderDemo(d){
 /* ================= ANALYSIS ================= */
 function computePeaks(buf){
  const hop=512,L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L,n=Math.ceil(L.length/hop);
- const full=new Float32Array(n),low=new Float32Array(n),a=1-Math.exp(-2*Math.PI*160/buf.sampleRate);let lp=0,mx=1e-6,ml=1e-6;
- for(let i=0;i<n;i++){let mf=0,mlw=0;const e=Math.min(L.length,(i+1)*hop);for(let j=i*hop;j<e;j++){const x=(L[j]+R[j])*0.5;lp+=a*(x-lp);const ax=x<0?-x:x;if(ax>mf)mf=ax;const al=lp<0?-lp:lp;if(al>mlw)mlw=al;}full[i]=mf;low[i]=mlw;if(mf>mx)mx=mf;if(mlw>ml)ml=mlw;}
- for(let i=0;i<n;i++){full[i]/=mx;low[i]=Math.min(1,low[i]/ml*0.9);}
- return{hop,full,low,n};
+ const full=new Float32Array(n),low=new Float32Array(n),mid=new Float32Array(n),high=new Float32Array(n),a=1-Math.exp(-2*Math.PI*160/buf.sampleRate),a2=1-Math.exp(-2*Math.PI*2500/buf.sampleRate);let lp=0,l2=0,mx=1e-6,ml=1e-6,mm=1e-6,mh=1e-6;
+ for(let i=0;i<n;i++){let mf=0,mlw=0,mmd=0,mhi=0;const e=Math.min(L.length,(i+1)*hop);for(let j=i*hop;j<e;j++){const x=(L[j]+R[j])*0.5;lp+=a*(x-lp);l2+=a2*(x-l2);const ax=x<0?-x:x;if(ax>mf)mf=ax;const al=lp<0?-lp:lp;if(al>mlw)mlw=al;const am=Math.abs(l2-lp);if(am>mmd)mmd=am;const ah=Math.abs(x-l2);if(ah>mhi)mhi=ah;}full[i]=mf;low[i]=mlw;mid[i]=mmd;high[i]=mhi;if(mf>mx)mx=mf;if(mlw>ml)ml=mlw;if(mmd>mm)mm=mmd;if(mhi>mh)mh=mhi;}
+ for(let i=0;i<n;i++){full[i]/=mx;low[i]=Math.min(1,low[i]/ml*0.9);mid[i]=mid[i]/mm*0.8;high[i]=high[i]/mh*0.62;}
+ return{hop,full,low,mid,high,n};
 }
 function detectBPM(pk,sr){
  const fps=sr/pk.hop,n=pk.n,o=new Float32Array(n);
@@ -929,8 +929,12 @@ class Deck{
  renderOv(){
   const c=this.ovC,W=c.width,H=c.height;if(!W||!H)return;const o=this.ovImg=document.createElement('canvas');o.width=W;o.height=H;if(!this.peaks)return;
   const g=o.getContext('2d'),pk=this.peaks,per=pk.n/W,mid=H/2;
-  for(let x=0;x<W;x++){let mf=0,ml=0;const a=Math.floor(x*per),b=Math.max(a+1,Math.floor((x+1)*per));for(let i=a;i<b&&i<pk.n;i++){if(pk.full[i]>mf)mf=pk.full[i];if(pk.low[i]>ml)ml=pk.low[i];}
-   g.fillStyle=this.color+'66';g.fillRect(x,mid-mf*mid*0.95,1,mf*H*0.95);g.fillStyle=this.color;g.fillRect(x,mid-ml*mid*0.9,1,ml*H*0.9);}
+  const O=window.ONDA,bands=O&&pk.mid?O.BANDS.map(x=>[pk[x.k],x.c]):[[pk.full,this.color+'66'],[pk.low,this.color]];
+  for(let x=0;x<W;x++){const a=Math.floor(x*per),b=Math.max(a+1,Math.floor((x+1)*per));
+   for(const [arr,c] of bands){let m=0;for(let i=a;i<b&&i<pk.n;i++)if(arr[i]>m)m=arr[i];g.fillStyle=c;g.fillRect(x,mid-m*mid*0.95,1,m*H*0.95);}}
+  // partes del tema abajo y distintivo del deck arriba
+  if(O)for(const sc of O.ofDeck(this)){const x1=sc.t0*this.sr/this.len*W,x2=Math.min(W,sc.t1*this.sr/this.len*W);g.fillStyle=O.TYPES[sc.type].c;g.fillRect(x1,H-4*DPR(),Math.max(1,x2-x1-DPR()),4*DPR());}
+  g.fillStyle=this.color;g.fillRect(0,0,W,1.5*DPR());
  }
  drawOv(){
   const c=this.ovC,W=c.width,H=c.height,g=this.og;if(!W)return;g.clearRect(0,0,W,H);
@@ -1164,17 +1168,25 @@ function drawWaves(){
   if(!d.loaded){g.fillStyle='#8b8e99';g.font=`600 ${13*u}px Chakra Petch`;g.textAlign='left';g.textBaseline='middle';g.fillText(`DECK ${d.id} · vacío`,10*u,mid);return;}
   const pk=d.peaks,sr=d.sr,p=d.posEst()/sr,spp=WIN*d.tempo()/W,fps=sr/pk.hop,X=t=>(t-p)/spp+W/2;
   if(d.loop){const x1=X(d.loop.s/sr),x2=X(d.loop.e/sr);g.fillStyle='rgba(184,255,60,.2)';g.fillRect(x1,wy,x2-x1,wh);line(x1,wy,wh,2*u,'#b8ff3c');line(x2,wy,wh,2*u,'#b8ff3c');}
-  const step=2,hs=wh*0.47,lows=[];g.fillStyle=d.color+'73';
-  for(let x=0;x<W;x+=step){const t=p+(x-W/2)*spp;const i0=Math.floor(t*fps),i1=Math.max(i0+1,Math.floor((t+step*spp)*fps));let mf=0,ml=0;for(let k=i0;k<i1;k++){if(k<0||k>=pk.n)continue;if(pk.full[k]>mf)mf=pk.full[k];if(pk.low[k]>ml)ml=pk.low[k];}
-   if(mf>0)g.fillRect(x,mid-mf*hs,step,mf*hs*2);lows.push(ml);}
-  g.fillStyle=d.color;lows.forEach((ml,j)=>{if(ml>0)g.fillRect(j*step,mid-ml*hs,step,ml*hs*2);});
+  const step=2,hs=wh*0.47,O=window.ONDA,bands=O&&pk.mid?O.BANDS.map(x=>[pk[x.k],x.c]):[[pk.full,d.color+'73'],[pk.low,d.color]],cols=bands.map(()=>[]);
+  for(let x=0;x<W;x+=step){const t=p+(x-W/2)*spp;const i0=Math.floor(t*fps),i1=Math.max(i0+1,Math.floor((t+step*spp)*fps));
+   bands.forEach(([arr],b)=>{let m=0;for(let k=i0;k<i1;k++){if(k<0||k>=pk.n)continue;if(arr[k]>m)m=arr[k];}cols[b].push(m);});}
+  bands.forEach(([,color],b)=>{g.fillStyle=color;cols[b].forEach((m,j)=>{if(m>0)g.fillRect(j*step,mid-m*hs,step,m*hs*2);});});
+  // partes del tema: franja de color en la regla, con su nombre
+  const secs=O?O.ofDeck(d):[];
+  for(const sc of secs){const x1=Math.max(0,X(sc.t0)),x2=Math.min(W,X(sc.t1));if(x2<=x1)continue;const T=O.TYPES[sc.type];g.fillStyle=T.c+'59';g.fillRect(x1,ry,x2-x1,rh);g.fillStyle=T.c;g.fillRect(x1,i?ry+rh-3*u:ry,x2-x1,3*u);}
   if(SET.grid&&d.bpm){const bl=60/d.bpm,t0=p-W/2*spp,t1=p+W/2*spp,pxBeat=bl/spp;let k=Math.ceil((t0-d.firstBeat)/bl);
-   for(let n=0;n<240;n++,k++){const tb=d.firstBeat+k*bl;if(tb>t1)break;const x=X(tb),m=((k%4)+4)%4,bar=m===0,phrase=((k%16)+16)%16===0,c=phrase?'#b8ff3c':'#fff';
-    // sobre la onda: fina en cada pulso, gruesa en el 1 de cada compás, verde cada 4 compases
-    if(bar)line(x,wy,wh,(phrase?4:3)*u,c);else line(x,wy,wh,1.5*u,'rgba(255,255,255,.8)');
-    // regla central
-    const th=bar?rh:rh*0.6;line(x,i?ry:ry+rh-th,th,(bar?4:2)*u,bar?c:d.color);
-    if(bar&&k>=0&&pxBeat*4>30*u){g.font=`700 ${12*u}px 'JetBrains Mono',monospace`;g.textAlign='left';g.textBaseline='middle';g.fillStyle=c;g.fillText(String(k/4+1),x+5*u,ry+rh/2);}}}
+   for(let n=0;n<240;n++,k++){const tb=d.firstBeat+k*bl;if(tb>t1)break;const x=X(tb),m=((k%4)+4)%4,bar=m===0,phrase=((k%32)+32)%32===0,c=O?O.BEATS[m]:'#fff';
+    // cada tiempo con su color: 1 verde (fuerte), 2 y 4 rosa (caja), 3 blanco; cada 8 compases, línea gruesa
+    if(bar)line(x,wy,wh,(phrase?5:3)*u,c);else line(x,wy,wh,1.5*u,c+'b3');
+    const th=bar?rh:rh*0.45;line(x,i?ry:ry+rh-th,th,(bar?4:2)*u,c);
+    if(pxBeat>16*u&&k>=0){g.font=`700 ${(bar?12:10)*u}px 'JetBrains Mono',monospace`;g.textAlign='left';g.textBaseline='middle';g.fillStyle=c;g.fillText(bar?String(k/4+1)+(pxBeat>34*u?'·1':''):String(m+1),x+4*u,ry+rh/2);}
+    else if(bar&&k>=0&&pxBeat*4>30*u){g.font=`700 ${12*u}px 'JetBrains Mono',monospace`;g.textAlign='left';g.textBaseline='middle';g.fillStyle=c;g.fillText(String(k/4+1),x+5*u,ry+rh/2);}}}
+  // nombre de la parte que suena y de la que viene
+  if(secs.length){const now=O.sectionAt(secs,p),next=secs.find(x=>x.t0>p),ny=i?wy+4*u:wy+wh-22*u;
+   const show=now||next;if(show){const T=O.TYPES[show.type];let w=pill(T.n.toUpperCase(),W-6*u,ny,13,T.c,true);
+    if(now&&next){const beats=Math.ceil((next.t0-p)/(60/d.bpm));if(beats<=64)pill(`${O.TYPES[next.type].n} en ${Math.ceil(beats/4)} ${beats>4?'compases':'compás'}`,W-6*u-w-4*u,ny,13,O.TYPES[next.type].c,true);}}}
+  g.fillStyle=d.color;g.fillRect(0,y0,4*u,half); // distintivo del deck
   const flag=(x,color,label)=>{if(x<-20*u||x>W+20*u)return;line(x,wy,wh,2*u,color);g.fillStyle=color;const fy=i?wy+wh-14*u:wy;g.fillRect(x,fy,14*u,14*u);g.fillStyle='#000';g.font=`700 ${10*u}px 'JetBrains Mono',monospace`;g.textAlign='center';g.textBaseline='middle';g.fillText(label,x+7*u,fy+7.5*u);};
   flag(X(d.cue/sr),'#ffd23f','C');d.hot.forEach((h,j)=>{if(h!=null)flag(X(h/sr),HOTC[j],String(j+1));});
   // contador compás.pulso y distancia al siguiente hot cue
@@ -1192,7 +1204,7 @@ function drawPhase(){
  sizeCanvas(phC);const W=phC.width,H=phC.height,g=phg;g.clearRect(0,0,W,H);
  const rowH=H*0.32,bw=(W-3*4*DPR())/4;
  [A,B].forEach((d,i)=>{const y=i*(rowH+H*0.04);const b=d.loaded&&d.bpm?Math.floor(d.beatsF()):-1,ph=d.loaded&&d.bpm?d.phase():0;
-  for(let k=0;k<4;k++){const x=k*(bw+4*DPR());const on=b>=0&&((b%4)+4)%4===k;g.fillStyle=on?d.color:'#24252b';g.globalAlpha=on?(d.playing?1-ph*0.7:0.6):1;g.fillRect(x,y,bw,rowH);}g.globalAlpha=1;});
+  for(let k=0;k<4;k++){const x=k*(bw+4*DPR());const on=b>=0&&((b%4)+4)%4===k;g.fillStyle=on?(window.ONDA?ONDA.BEATS[k]:d.color):'#24252b';g.globalAlpha=on?(d.playing?1-ph*0.7:0.6):1;g.fillRect(x,y,bw,rowH);}g.globalAlpha=1;});
  const y=H*0.76,hh=H*0.2;g.fillStyle='#24252b';g.fillRect(0,y,W,hh);
  if(A.loaded&&B.loaded&&A.bpm&&B.bpm){const pe=wrapPh(B.phase()-A.phase()),x=W/2+pe*W;const ok=Math.abs(pe)<0.04&&Math.abs(A.effBpm()-B.effBpm())<0.12;g.fillStyle=ok?'#37e07a':(Math.abs(pe)<0.1?'#ffcc33':'#ff4d5e');g.fillRect(x-3*DPR(),y,6*DPR(),hh);}
  g.fillStyle='#fff';g.fillRect(W/2-DPR()/2,y-2,DPR(),hh+4);
@@ -1480,6 +1492,7 @@ window.addEventListener('load',()=>{
   addEventListener('keydown',()=>b.click(),{once:true});},1100);
 });
 </script>
+<script src="onda.js"></script>
 <script src="pulse.js"></script>
 <script src="route.js"></script>
 <script src="keys.js"></script>
@@ -1487,5 +1500,7 @@ window.addEventListener('load',()=>{
 <script src="smart.js"></script>
 <script src="assist.js"></script>
 <script src="session.js"></script>
+<script src="demo.js"></script>
+<script src="teoria.js"></script>
 </body>
 </html>
