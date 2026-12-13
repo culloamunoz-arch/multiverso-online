@@ -198,7 +198,18 @@ body.assist #helpFab,body.assist #helpBox,body.assist #lessonCard,body.assist #p
 .as-meter i{display:block;height:100%;width:0;background:#29b6ff}
 #asStatus{color:#9a9eab;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #asStatus.bad{color:#ff9aa5;white-space:normal}
-.as-row{display:flex;gap:8px;align-items:center;margin-top:4px}
+.as-bar{display:flex;gap:6px;align-items:stretch;margin-top:6px}
+#asBeats{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#asBeats i{display:grid;place-items:center;font:700 14px 'JetBrains Mono',monospace;font-style:normal;background:#1b1c22;color:#777b87;border-radius:6px;min-height:26px}
+#asBeats i.on{color:#0b0c0e}
+.as-sec{display:flex;gap:8px;align-items:center;margin-top:5px;flex-wrap:wrap}
+#asSec{padding:2px 9px;border-radius:6px;background:#1b1c22;color:#0b0c0e;font-size:12px}
+#asSec:not([style*=background]){color:#9a9eab}
+#assist #asAdvice{font-size:11px;color:#c6c9d2}
+#asHist{display:flex;gap:1px;height:6px}
+#asHist i{flex:0 0 calc((100% - 31px)/32);border-radius:1px}
+.as-map{display:flex;gap:2px;height:12px;margin:3px 0}
+.as-map i{border-radius:2px}
 .as-phrase{font-weight:700;font-variant-numeric:tabular-nums}
 .as-phrase.soon{color:#ff7a1a}
 #asTips p{padding:5px 8px;border-radius:7px;font-weight:700}
@@ -224,7 +235,7 @@ body.assist #helpFab,body.assist #helpBox,body.assist #lessonCard,body.assist #p
 #asShift dt{font-weight:700}
 #asShift dd{margin:0;color:#c6c9d2}
 /* tamaños: S solo lo esencial · M con sugerencias y buscador · L con todo */
-#assist[data-size=mini] :is(#asStatus:not(.bad),.as-row,#asTrack,.as-find,.as-more){display:none}
+#assist[data-size=mini] :is(#asStatus:not(.bad),#asTrack,.as-find,.as-more,#asAdvice,#asHist,#asMap){display:none}
 #assist[data-size=mini] .as-now span{font-size:28px}
 #assist[data-size=mini] .as-modes{margin-top:2px}
 #assist[data-size=normal] .as-more{display:none}
@@ -232,3 +243,57 @@ body.assist #helpFab,body.assist #helpBox,body.assist #lessonCard,body.assist #p
 /* informe de sesión */
 .logtxt{white-space:pre-wrap;font:12.5px/1.6 'JetBrains Mono',monospace;background:#0b0c0e;border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}
 #mLog select{width:100%}
+
+/* ---------- demo explicada ---------- */
+#demo{position:fixed;left:8px;right:8px;bottom:8px;z-index:55;max-width:1100px;margin:0 auto;background:#121318f5;border:1px solid #3a3d48;border-radius:14px;padding:8px 12px 10px;color:#e9ebf0;box-shadow:0 -8px 30px #000a}
+#demo[hidden],#dmRing[hidden]{display:none}
+#demo header{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#demo header b{font-size:14px;color:#b8ff3c}
+#demo header span{font-size:12px;color:#9a9eab;font-variant-numeric:tabular-nums}
+#demo header i{flex:1}
+#demo button{font:inherit;font-size:12px;color:inherit;background:#1d1f26;border:1px solid #3a3d48;border-radius:8px;padding:5px 10px;cursor:pointer}
+#demo button.on{border-color:#b8ff3c;color:#b8ff3c}
+.dm-body{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+.dm-text{min-width:0;max-height:200px;overflow:auto}
+#demo h4{margin:0;font-size:14px;line-height:1.35}
+#demo h4.ok::before{content:'✓ ';color:#b8ff3c}
+#dmNow{margin:5px 0;font-size:13px;font-weight:700;color:#fff;min-height:17px}
+#demo dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:12.5px;line-height:1.4}
+#demo dt{color:#9a9eab}
+#demo dd{margin:0;color:#d3d6de}
+#dmViz{width:100%;height:190px;display:block}
+.dm-end{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.dm-end[hidden]{display:none}
+#demo #dmTry{background:#b8ff3c;border-color:#b8ff3c;color:#111;font-weight:700}
+#dmDots{display:flex;gap:4px;list-style:none;margin:8px 0 0;padding:0}
+#dmDots li{flex:1;height:5px;border-radius:3px;background:#2a2c34;font-size:0}
+#dmDots li.cur{background:#fff}
+#dmDots li.ok{background:#b8ff3c}
+body.demo-on{padding-bottom:290px}
+body.demo-on #helpFab,body.demo-on #helpBox{display:none!important}
+#dmRing{position:fixed;z-index:58;pointer-events:none;border:3px solid #b8ff3c;border-radius:12px;box-shadow:0 0 0 4px #b8ff3c33,0 0 22px #b8ff3c88;transition:left .35s,top .35s,width .35s,height .35s}
+#dmRing span{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;background:#b8ff3c;color:#111;font:700 12px 'Chakra Petch',sans-serif;border-radius:7px;padding:3px 9px;font-variant-numeric:tabular-nums}
+#dmRing.low span{bottom:auto;top:calc(100% + 6px)}
+#dmRing.right span{left:auto;right:0;transform:none}
+.dm-press{transform:scale(.93);filter:brightness(1.6)}
+.lesRow{display:flex;gap:6px;align-items:stretch;margin-bottom:6px}
+.lesRow .les{flex:1;min-width:0;margin:0}
+.lesDemo{flex:none;width:76px;font:700 12px 'Chakra Petch',sans-serif;color:#b8ff3c;background:#17181d;border:1px solid #3a3d48;border-radius:10px;cursor:pointer}
+.lesDemo small{display:block;font-weight:400;font-size:9.5px;color:#9a9eab}
+@media (max-width:860px){
+ .dm-body{grid-template-columns:1fr}
+ .dm-text{max-height:110px}
+ #dmViz{height:120px}
+ body.demo-on{padding-bottom:320px}
+}
+@media (prefers-reduced-motion:reduce){#dmRing{transition:none}}
+
+/* leyenda de colores de las ondas */
+#waveKey{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:3px 10px;font-size:10px;color:#a4a8b4;background:#0b0c0e}
+#waveKey span{display:inline-flex;gap:4px;align-items:center}
+#waveKey i{width:9px;height:9px;border-radius:2px}
+#waveKey b{width:1px;height:11px;background:#34353c}
+
+/* capítulo de teoría musical */
+.lvH.t{--lc:#3fd0ef}
+.tono{font:700 12px 'Chakra Petch',sans-serif;background:#1d1f26;color:#b8ff3c;border:1px solid #3a3d48;border-radius:8px;padding:3px 9px;margin:2px;cursor:pointer}
