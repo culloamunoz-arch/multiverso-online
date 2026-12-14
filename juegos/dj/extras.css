@@ -297,3 +297,19 @@ body.demo-on #helpFab,body.demo-on #helpBox{display:none!important}
 /* capítulo de teoría musical */
 .lvH.t{--lc:#3fd0ef}
 .tono{font:700 12px 'Chakra Petch',sans-serif;background:#1d1f26;color:#b8ff3c;border:1px solid #3a3d48;border-radius:8px;padding:3px 9px;margin:2px;cursor:pointer}
+
+/* Monitor MIDI y prueba guiada: panel flotante, sin tapar los decks */
+#midiMon{position:fixed;right:12px;bottom:12px;z-index:200;width:min(420px,calc(100vw - 24px));max-height:70vh;display:flex;flex-direction:column;gap:8px;padding:12px;background:#15161a;border:1px solid #34363f;border-radius:10px;box-shadow:0 10px 34px rgba(0,0,0,.6);font-size:13px;line-height:1.45}
+#midiMon[hidden]{display:none}
+#midiMon .mmH{display:flex;justify-content:space-between;align-items:center}
+#midiMon p{margin:0}
+#midiMon .mmSolo{display:flex;gap:6px;align-items:center;font-size:12px}
+#midiMon ul{list-style:none;margin:0;padding:0;overflow:auto;min-height:80px;max-height:38vh}
+#midiMon li{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid #222}
+#midiMon code{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--acc,#b8ff3c);white-space:nowrap}
+#midiMon .mmN{font-size:11px;opacity:.65;font-variant-numeric:tabular-nums}
+#midiMon .mmQ{font-size:17px;font-weight:700}
+#midiMon .mmE.ok{color:var(--acc,#b8ff3c)}
+#midiMon .mmE.mal{color:var(--warn,#ffb347)}
+#midiMon .mmAv{font-size:11.5px}
+#midiMon textarea{width:100%;height:38vh;background:#0b0c0e;color:#ddd;border:1px solid #333;border-radius:6px;font:11px/1.5 'JetBrains Mono',monospace;padding:8px;white-space:pre;box-sizing:border-box}

@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path');
 const src=path.join(__dirname,'..'),dst=path.join(__dirname,'app');
 fs.rmSync(dst,{recursive:true,force:true});fs.mkdirSync(dst,{recursive:true});
-for(const f of ['index.html','pulse.js','pulse.css','route.js','keys.js','size.js','smart.js','assist.js','session.js','demo.js','onda.js','teoria.js','logo.svg','extras.css']){
+for(const f of ['index.html','pulse.js','pulse.css','route.js','keys.js','size.js','smart.js','assist.js','session.js','demo.js','onda.js','teoria.js','controladoras.js','monitor.js','logo.svg','extras.css']){
   fs.copyFileSync(path.join(src,f),path.join(dst,f));
 }
 fs.cpSync(path.join(src,'fonts'),path.join(dst,'fonts'),{recursive:true});

@@ -872,7 +872,7 @@ function renderRun(){
  if(!RUN)return;const d=RUN.d,g=d.goals,done=RUN.step>=g.length;
  $('#pcTitle').textContent='🎯 '+d.t.toUpperCase();$('#pcDesc').textContent=d.d+(d.nosync?' (Sin SYNC.)':'');
  $('#pcGoals').innerHTML=g.map((x,i)=>`<li class="${i<RUN.step?'done':i===RUN.step?'cur':''}">${esc(x.t)}</li>`).join('');
- if(!done)$('#pcStep').innerHTML=`<span>${RUN.step+1}. ${esc(g[RUN.step].t)}</span>`;
+ if(!done)$('#pcStep').innerHTML=`<span>${RUN.step+1}. ${esc(g[RUN.step].t+notaControl(g[RUN.step].t))}</span>`;
  $('#pcPrep').style.display=d.prep&&!done?'':'none';
 }
 function drillTick(){
@@ -1279,18 +1279,20 @@ function rbMount(){
 }
 let rbT=0;function rbTick(){if(!RB.on)return;const t=T();if(t-rbT>2){rbT=t;if(RB.node==='compat'||RB.node==='hist'){rbCompute();const c=$('#rbCount');if(c)c.textContent=RB.rows.length+' temas';}rbDrawRows();}}
 
-/* ---------- PIONEER DDJ-FLX4 (Web MIDI) ---------- */
-const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{},map:LS.get('dj_midi_map',{}),learn:null,prof:'flx4',seen:{},name:'',force:LS.get('dj_midi_prof','auto')};
+/* ---------- CONTROLADORAS (Web MIDI) · los mapas están en controladoras.js ---------- */
+const MIDI={acc:null,ins:[],outs:[],status:'Sin conectar',log:[],msb:{},inv:LS.get('dj_midi_inv',false),led:{},map:LS.get('dj_midi_map',{}),smap:LS.get('dj_midi_smap',{}),learn:null,prof:'flx4',seen:{},name:'',force:LS.get('dj_midi_prof','auto'),pick:LS.get('dj_midi_pick',''),puertos:[]};
+const PERFIL=()=>CONTROLADORAS.PERFILES[MIDI.prof]||CONTROLADORAS.PERFILES.flx4;
 const MLEARN={sfader:'SMART FADER',smart:'SMART CFX (general, puedes asignar los dos botones)',type:'Cambiar preset / tipo de CFX',cfxA:'Perilla CFX · canal 1',cfxB:'Perilla CFX · canal 2'};
 {let ch=false;Object.keys(MIDI.map).forEach(q=>{const a=MIDI.map[q];const n=/^smart[AB]$/.test(a)?'smart':/^type[AB]$/.test(a)?'type':a;if(n!==a){MIDI.map[q]=n;ch=true;}});if(ch)LS.set('dj_midi_map',MIDI.map);} // SMART CFX ahora es general
 {let ch=false;Object.keys(MIDI.map).forEach(q=>{if(/^(smart|type|sfader)$/.test(MIDI.map[q])&&(/^b/.test(q)||/^9[01]:3f$/.test(q))){delete MIDI.map[q];ch=true;}});if(ch)LS.set('dj_midi_map',MIDI.map);} // SHIFT y el jog quedaban aprendidos como botón
 const mKey=(st,d1)=>{const ty=st&0xF0,ch=st&0x0F;return (ty===0x80?(0x90|ch):st).toString(16)+':'+((ty===0xB0&&d1<0x40&&MIDI.prof!=='manual')?(d1&0x1F):d1).toString(16);};
-/* Perfiles: FLX4 y DDJ-200 traen mapa precargado; "manual" (otras marcas) usa solo lo aprendido. Cada perfil guarda sus propias asignaciones. */
-const MPROF={flx4:'DDJ-FLX4',ddj200:'DDJ-200',manual:'Otra controladora (solo lo aprendido)'};
+/* cada perfil guarda sus propias asignaciones (y las aprendidas con SHIFT apretado) */
+const MPROF=Object.fromEntries(Object.entries(CONTROLADORAS.PERFILES).map(([k,p])=>[k,k==='manual'?'Otra controladora (solo lo aprendido)':p.nombre]));
 const mMapKey=p=>p==='flx4'?'dj_midi_map':'dj_midi_map_'+p;
-function midiSetProf(p){if(p===MIDI.prof)return;MIDI.prof=p;MIDI.map=LS.get(mMapKey(p),{});MIDI.learn=null;MIDI.msb={};MIDI.seen={};}
-const midiSave=()=>LS.set(mMapKey(MIDI.prof),MIDI.map);
-const midiDetect=n=>/ddj[- _]?200/i.test(n)?'ddj200':/flx4|ddj/i.test(n)?'flx4':'manual';
+const mSmapKey=p=>p==='flx4'?'dj_midi_smap':'dj_midi_smap_'+p;
+function midiSetProf(p){if(p===MIDI.prof)return;MIDI.prof=p;MIDI.map=LS.get(mMapKey(p),{});MIDI.smap=LS.get(mSmapKey(p),{});MIDI.learn=null;MIDI.msb={};MIDI.seen={};}
+const midiSave=()=>{LS.set(mMapKey(MIDI.prof),MIDI.map);LS.set(mSmapKey(MIDI.prof),MIDI.smap);};
+const midiDetect=CONTROLADORAS.detectar;
 if(MIDI.force!=='auto')midiSetProf(MIDI.force);
 /* controles continuos (perillas, faders, jog) */
 const M_CONT=(()=>{const L=[],add=(id,grp,t,type,set)=>L.push({id:'a:'+id,grp,t:'🎚 '+t,cont:true,type,set});const dk=id=>id==='A'?A:B;
@@ -1321,6 +1323,7 @@ const M_EXTRA=[
   ...[0,1,2,3,4,5,6,7].map(i=>({id:'x:'+id+'.pad'+i,grp:'Deck '+id,t:`Pad ${i+1} (según el modo de pads)`,down:()=>midiPad(id==='A'?A:B,i,true),up:()=>midiPad(id==='A'?A:B,i,false)}))]),
  {id:'x:focus',grp:'Navegador',t:'Cambiar de lista / panel',down:()=>rbToggleFocus()},
  {id:'x:padmode',grp:'Mezclador',t:'Cambiar modo de pads (rota entre los cinco)',down:()=>midiCyclePads()},
+ {id:'x:shift',grp:'Deck A',t:'SHIFT (mantener) — para las segundas funciones',down:()=>{setShift(A,true);setShift(B,true);},up:()=>{setShift(A,false);setShift(B,false);}},
  {id:'x:hpMaster',grp:'Efectos y volumen',t:'Audífonos: escuchar master ↔ pre-escucha',down:()=>{if(CTL.hpmix)CTL.hpmix.set(HP.mix>0.5?0:1);toast(HP.mix>0.5?'🎧 Audífonos: master':'🎧 Audífonos: pre-escucha',1300);}},
  ...Object.keys(MLEARN).filter(k=>!/^cfx/.test(k)).map(k=>({id:k,grp:'Efectos y volumen',t:MLEARN[k]}))
 ];
@@ -1342,10 +1345,7 @@ function midiRun(act,type,d1,val){
  if(/^cfx[AB]$/.test(act)){if(type===0xB0&&d1<0x20){const cv=clamp(val/127*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;const c=CTL[act.slice(-1)];c&&c.filter&&c.filter.set(cen);}return;}
  const a=act.startsWith('k:')?(window.KEYS&&KEYS.ACT[act.slice(2)]):M_EXTRA.find(x=>x.id===act);
  if(!a||!a.down)return;if(press)a.down();else if(a.up)a.up();}
-/* Mapa precargado DDJ-200: lo que se diferencia de la FLX4 (mensajes tomados de un mapa de la comunidad para Mixxx; falta probarlo con el equipo) */
-const DDJ200={'90:68':'x:A.load','91:68':'x:B.load','96:63':'x:hpMaster','96:59':'x:padmode'};
-['97','99'].forEach((st,n)=>{for(let i=0;i<8;i++)DDJ200[st+':'+i]='x:'+(n?'B':'A')+'.pad'+i;});
-const mUnmap=a=>{Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===a)MIDI.map[q]=undefined;});Object.keys(MIDI.map).forEach(q=>{if(MIDI.map[q]===undefined)Reflect.deleteProperty(MIDI.map,q);});};
+const mUnmap=(a,m=MIDI.map)=>{Object.keys(m).forEach(q=>{if(m[q]===a)delete m[q];});};
 async function midiInit(manual){
  if(!navigator.requestMIDIAccess){MIDI.status='Safari (y los navegadores de iPhone/iPad) no permiten conectar controladoras MIDI. Abre esta misma página en Chrome o Edge en el computador. Mientras tanto puedes tocar con el teclado: botón ⌨.';midiUI();if(manual)toast(MIDI.status,5000);return;}
  try{MIDI.acc=await navigator.requestMIDIAccess({sysex:false});}
@@ -1354,16 +1354,21 @@ async function midiInit(manual){
 }
 function midiBind(){
  if(!MIDI.acc)return;const real=p=>!/midi through/i.test(p.name||'');const all=[...MIDI.acc.inputs.values()].filter(real),outs=[...MIDI.acc.outputs.values()].filter(real);
- const pick=l=>{const f=l.filter(p=>/flx4|ddj/i.test(p.name||''));return f.length?f:l;};
- MIDI.ins.forEach(i=>{i.onmidimessage=null;});MIDI.ins=pick(all);MIDI.outs=pick(outs);
+ /* con varias controladoras conectadas se usa una sola: la que elegiste o, si no, FLX4 antes que DDJ-200 */
+ const orden=['flx4','ddj200','manual'];
+ MIDI.puertos=[...new Set(all.map(p=>p.name||'Controladora MIDI'))].sort((a,b)=>orden.indexOf(midiDetect(a))-orden.indexOf(midiDetect(b)));
+ const name=MIDI.puertos.includes(MIDI.pick)?MIDI.pick:(MIDI.puertos[0]||''),tipo=midiDetect(name);
+ const same=p=>(p.name||'Controladora MIDI')===name||(tipo!=='manual'&&midiDetect(p.name||'')===tipo);
+ MIDI.ins.forEach(i=>{i.onmidimessage=null;});MIDI.ins=all.filter(same);MIDI.outs=outs.filter(same);
  MIDI.ins.forEach(i=>{i.onmidimessage=onMidi;});
- const first=MIDI.ins[0],name=first?(first.name||'Controladora MIDI'):'';
- if(first)midiSetProf(MIDI.force!=='auto'?MIDI.force:midiDetect(name));
- MIDI.name=!first?'':/flx4/i.test(name)?'DDJ-FLX4':/ddj[- _]?200/i.test(name)?'DDJ-200':name;
+ const first=MIDI.ins[0];
+ if(first)midiSetProf(MIDI.force!=='auto'?MIDI.force:tipo);
+ MIDI.name=!first?'':tipo!=='manual'?CONTROLADORAS.PERFILES[tipo].nombre:(LS.get('dj_midi_nombre','')||name);
  MIDI.status=first?MIDI.name+' conectada':'No encuentro la controladora: conéctala por USB.';
  if(first&&MIDI.hello!==MIDI.name){MIDI.hello=MIDI.name;toast('🎛 '+MIDI.name+' conectada'+(MIDI.prof==='manual'?': asigna sus botones en el panel de la controladora':': el mezclador físico controla DECKS'),3200);}
  if(!first)MIDI.hello='';
  MIDI.led={};midiUI();
+ try{if(LES!=null)renderLesson();}catch(e){}
 }
 /* App de escritorio: conectar la FLX4 sola al abrir y reintentar (p. ej. si se enchufa después) */
 let midiBusy=false;
@@ -1374,12 +1379,31 @@ async function midiAuto(){
 }
 if(window.DECKSNATIVE){setTimeout(midiAuto,300);setInterval(midiAuto,3000);}
 function midiUI(){const c=$('#pbM');if(c){c.textContent='🎛 '+(/conectada/.test(MIDI.status)?(MIDI.prof==='flx4'?'FLX4':MIDI.prof==='ddj200'?'DDJ-200':'MIDI')+' ✓':MIDI.acc?'MIDI —':'Conectar controladora');c.classList.toggle('c-ex',/conectada/.test(MIDI.status));}const st=$('#mdSt');if(st)st.textContent=MIDI.status;}
+/* aviso en las instrucciones cuando la controladora conectada no tiene ese control */
+const SIN_RE={l4:/4 BEAT|\bloop\b/i,trim:/TRIM/,tap:/\bTAP\b/,load:/\bLOAD\b|\bCarga\b/,beatfx:/BEAT FX/,browse:/BROWSE/,padmodes:/SHIFT \+ BEAT JUMP|modo (HOT CUE|BEAT|SAMPLER|PAD)/};
+function notaControl(txt){const p=PERFIL();if(!MIDI.name||!p.sin.length)return'';return p.sin.some(k=>SIN_RE[k]&&SIN_RE[k].test(txt))?` (Tu ${p.nombre} no tiene ese control: usa la pantalla.)`:'';}
+window.notaControl=notaControl; // la usa la tarjeta de lección de index.html
 function midiSend(a,b,c){if(MIDI.prof==='manual'||(window.ASSIST&&ASSIST.on))return;for(const o of MIDI.outs){try{o.send([a,b,c]);}catch(e){}}}
 function midiLed(key,a,b,on){const v=on?0x7F:0;if(MIDI.led[key]===v)return;MIDI.led[key]=v;midiSend(a,b,v);}
 let mdT=0;function midiTick(){if(!MIDI.outs.length)return;const t=T();if(t-mdT<0.12)return;mdT=t;
- [A,B].forEach((d,ch)=>{midiLed('p'+ch,0x90+ch,0x0B,d.playing&&!d.cuePrev);midiLed('c'+ch,0x90+ch,0x0C,d.loaded&&(!d.playing||d.cuePrev));
-  {const vv=Math.round(clamp(d.vu||0,0,1)*127);if(MIDI.led['v'+ch]!==vv){MIDI.led['v'+ch]=vv;midiSend(0xB0+ch,0x02,vv);}} // indicador de nivel del canal en la FLX4
-  midiLed('l'+ch,0x90+ch,0x4D,!!d.loop);midiLed('k'+ch,0x90+ch,0x54,!!d.pfl);for(let i=0;i<8;i++)midiLed('h'+ch+i,0x97+ch*2,i,d.hot&&d.hot[i]!=null);});}
+ const L=PERFIL().luces;
+ [A,B].forEach((d,ch)=>{const st=0x90+ch,luz=(k,notas,on)=>(notas||[]).forEach(n=>midiLed(k+ch+':'+n,st,n,on));
+  luz('p',L.play,d.playing&&!d.cuePrev);luz('c',L.cue,d.loaded&&(!d.playing||d.cuePrev));
+  luz('l',L.loop,!!d.loop);luz('i',L.loopIn,!!d.loop);luz('o',L.loopOut,!!d.loop);luz('k',L.pfl,!!d.pfl);
+  if(L.vu){const vv=Math.round(clamp(d.vu||0,0,1)*127);if(MIDI.led['v'+ch]!==vv){MIDI.led['v'+ch]=vv;midiSend(0xB0+ch,L.vu,vv);}} // nivel del canal en la FLX4
+  if(!L.pads)return;
+  const n=0x97+ch*2,hot=i=>!!(d.hot&&d.hot[i]!=null);
+  for(let i=0;i<8;i++){midiLed('h'+ch+i,n,i,hot(i));
+   if(L.pads!=='modos')continue;
+   /* cada modo tiene sus propias notas: se mandan todos, y la controladora muestra el suyo. n+1 = capa SHIFT */
+   const loop=!!(d.loop&&!d.loop.roll&&d.loop.n===LOOPSZ[i]),pad=(k,nn,nota,on)=>midiLed(k+ch+i,nn,nota+i,on);
+   pad('H',n+1,0x00,hot(i));
+   pad('f',n,0x10,d.loaded);pad('F',n+1,0x10,d.loaded);
+   pad('j',n,0x20,d.loaded);pad('J',n+1,0x20,d.loaded&&i>=6);
+   pad('s',n,0x30,true);pad('S',n+1,0x30,true);
+   pad('b',n,0x60,loop);pad('B',n+1,0x60,loop);
+  }
+ });}
 const v7=v=>v/127,c7=v=>clamp((v-64)/63,-1,1);
 function hiRes(key,msb,lsb){return lsb==null?msb/127:((msb<<7)|lsb)/16383;}
 function midiTap(){const t=$('#tap');if(t)t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));}
@@ -1394,6 +1418,17 @@ function jogTicks(d,t,mode){
  d.bend=clamp(t*0.03,-0.5,0.5);d.send({t:'bend',v:d.bend});ev((t>0?'nudgeP':'nudgeM')+d.id);
  clearTimeout(d._mb);d._mb=setTimeout(()=>{d.bend=0;d.send({t:'bend',v:0});},120);}
 /* ---------- funciones SHIFT de la FLX4 (diagrama oficial de rekordbox) ---------- */
+function toStart(d){if(!d.loaded)return;d.playing=false;d.send({t:'play',v:false,hard:true});d.seek(0);ev('toStart');toast('Inicio del tema',900);d.ui();}
+window.toStart=toStart; // la usa el botón CUE de la pantalla
+/* SHIFT + 4 BEAT: marca el loop como “activo”: al llegar la reproducción a él, se repite solo */
+function activeLoop(d){if(!d.loaded)return;const l=MEMCUE.list(d);let m;
+ if(d.loop&&!d.loop.roll){m=l.find(x=>x.e&&Math.abs(x.p-d.loop.s)<d.sr*0.1);if(!m){m={p:d.loop.s,e:d.loop.e,n:d.loop.n};l.push(m);l.sort((a,b)=>a.p-b.p);}}
+ else{const p=d.posEst(),ls=l.filter(x=>x.e);m=ls.find(x=>p<x.e)||ls[ls.length-1];if(!m)return reloop(d);}
+ m.act=!m.act;MEMCUE.save(d,l);toast(`Deck ${d.id}: Active Loop ${m.act?'activado':'desactivado'}`,1400);}
+/* SHIFT + fader o crossfader: al abrir el canal parte el tema; al cerrarlo vuelve al cue */
+function faderStart(d,antes,ahora){if(!(SHIFT.A||SHIFT.B)||!d.loaded||antes===ahora)return;
+ if(ahora&&!d.playing)d.togglePlay();
+ else if(!ahora&&d.playing){d.playing=false;d.send({t:'play',v:false,hard:true});d.seek(d.cue);d.ui();}}
 const trackKey=d=>d.meta&&(d.meta.libId||d.meta.id||d.meta.title);
 const MEMCUE=window.MEMCUE={list:d=>(LS.get('dj_memcues',{})[trackKey(d)]||[]),
  save:(d,l)=>{const all=LS.get('dj_memcues',{});if(l.length)all[trackKey(d)]=l;else delete all[trackKey(d)];LS.set('dj_memcues',all);}};
@@ -1407,7 +1442,12 @@ function reloop(d){if(!d.loaded)return;
  if(d.loop){if(!d.loop.roll)d.lastLoop={s:d.loop.s,e:d.loop.e,n:d.loop.n,key:trackKey(d)};d.loop4();return;}
  const L=d.lastLoop;if(!L||L.key!==trackKey(d))return toast('Todavía no hay un loop para repetir',1100);
  d.loop={n:L.n,s:L.s,e:L.e};d.send({t:'loop',s:L.s,e:L.e});d.seek(L.s);ev('loopManual');d.ui();toast(`Deck ${d.id}: reloop`,900);}
-setInterval(()=>{try{[A,B].forEach(d=>{if(d.loop&&!d.loop.roll)d.lastLoop={s:d.loop.s,e:d.loop.e,n:d.loop.n,key:trackKey(d)};else if(!d.loop)d.adj=null;});}catch(e){}},200);
+setInterval(()=>{try{[A,B].forEach(d=>{
+ const prev=d._pp,pos=d.loaded?d.posEst():null,key=d.loaded?trackKey(d):null;
+ if(d.playing&&!d.loop&&prev!=null&&key===d._pk&&pos-prev<d.sr*0.8){const m=MEMCUE.list(d).find(x=>x.act&&x.e&&prev<x.p&&pos>=x.p&&pos<x.e);
+  if(m){d.loop={n:m.n,s:m.p,e:m.e};d.send({t:'loop',s:m.p,e:m.e});d.ui();}}
+ d._pp=pos;d._pk=key;
+ if(d.loop&&!d.loop.roll)d.lastLoop={s:d.loop.s,e:d.loop.e,n:d.loop.n,key:trackKey(d)};else if(!d.loop)d.adj=null;});}catch(e){}},200);
 /* LOAD: una pulsación carga; dos seguidas duplican el otro deck (instant doubles) */
 const LOADT={};
 function midiLoad(d){const now=T(),l=LOADT[d.id];
@@ -1425,142 +1465,159 @@ function rbFull(){document.body.classList.toggle('rb-full');rbSize();if(window.S
 function rbFolder(){if(!RB.on)return;if(RB.focus!=='tree')return rbToggleFocus();RB.open[RB.node]=!RB.open[RB.node];LS.set('dj_rb_open',RB.open);rbRender();}
 function midiNextType(){if(SMART.cfxOn)SMART.nextPreset();else{A.cfxCycle();B.cfxCycle();}}
 function midiPadMode(d,m){d.padMode=m;ev('padMode'+m);d.ui();}
+/* ---------- qué hace cada función que nombra un perfil ---------- */
+const knob=v=>{const c=clamp(v*2-1,-1,1);return Math.abs(c)<0.025?0:c;};
+const rel64=v=>v<64?v:v-128;
+const alPulsar=f=>(d,m)=>{if(m.press)f(d,m);};
+const DECK_ACT={
+ shift:(d,m)=>setShift(d,m.press),
+ play:alPulsar(d=>{if(!SHIFT[d.id])d.togglePlay();}),
+ cue:(d,m)=>{if(m.press)d.cueDown();else d.cueUp();},
+ toStart:alPulsar(d=>toStart(d)),
+ sync:alPulsar(d=>d.sync()),
+ range:alPulsar(d=>{const r=$('.rng',d.el);if(r)r.click();}),
+ loopIn:alPulsar(d=>{if(d.loop&&!d.loop.roll)loopAdjust(d,'s');else d.loopIn();}),
+ loopOut:alPulsar(d=>{if(d.loop&&!d.loop.roll)loopAdjust(d,'e');else d.loopOut();}),
+ loop4:alPulsar(d=>d.loop4()),
+ activeLoop:alPulsar(d=>activeLoop(d)),
+ callPrev:alPulsar(d=>d.cueLoopCall(-1)),
+ callNext:alPulsar(d=>d.cueLoopCall(1)),
+ callDel:alPulsar(d=>memDelete(d)),
+ callSave:alPulsar(d=>memSave(d)),
+ tap:alPulsar(()=>{midiTap();toast('TAP BPM',600);}),
+ pfl:alPulsar(d=>{const p=$(`.ch[data-id=${d.id}] .pfl`);if(p)p.click();}),
+ touch:(d,m)=>midiTouch(d,m.press),
+ nada:()=>{},
+ pmNA:alPulsar(()=>toast('KEYBOARD, PAD FX 2 y KEY SHIFT no están disponibles en DECKS',1500)),
+ jogScratch:(d,m)=>jogTicks(d,m.val-64,'scratch'),
+ jogBend:(d,m)=>jogTicks(d,m.val-64,'bend'),
+ jogSearch:(d,m)=>jogTicks(d,m.val-64,'search'),
+ tempo:(d,m)=>{let pv=m.v*2-1;if(MIDI.inv)pv=-pv;d.pitchF.set(clamp(pv,-1,1));},
+ fader:(d,m)=>{const C=CTL[d.id],antes=MX[d.id].fader>0.02;if(C.fader){C.fader.set(m.v);faderStart(d,antes,m.v>0.02);}},
+ gain:(d,m)=>{const c=CTL[d.id].gain;c&&c.set(knob(m.v));},
+ hi:(d,m)=>{const c=CTL[d.id].hi;c&&c.set(knob(m.v));},
+ mid:(d,m)=>{const c=CTL[d.id].mid;c&&c.set(knob(m.v));},
+ low:(d,m)=>{const c=CTL[d.id].low;c&&c.set(knob(m.v));},
+ filter:(d,m)=>{const c=CTL[d.id].filter;c&&c.set(knob(m.v));},
+};
+const GLOBAL_ACT={
+ loadA:alPulsar(()=>midiLoad(A)),loadB:alPulsar(()=>midiLoad(B)),
+ related:alPulsar(()=>rbRelated()),libView:alPulsar(()=>rbFull()),
+ browsePress:alPulsar(()=>rbToggleFocus()),openFolder:alPulsar(()=>rbFolder()),
+ browse:(d,m)=>rbBrowse(rel64(m.val)),zoom:(d,m)=>waveZoom(rel64(m.val)),
+ xf:(d,m)=>{if(!XF)return;const x=clamp(m.v*2-1,-1,1),a=MX.xf<0.98,b=MX.xf>-0.98;XF.set(x);faderStart(A,a,x<0.98);faderStart(B,b,x>-0.98);},
+ filterA:(d,m)=>{CTL.A.filter&&CTL.A.filter.set(knob(m.v));},filterB:(d,m)=>{CTL.B.filter&&CTL.B.filter.set(knob(m.v));},
+ hpmix:(d,m)=>{CTL.hpmix&&CTL.hpmix.set(m.v);},fxLevel:(d,m)=>{CTL.fxlvl&&CTL.fxlvl.set(m.v);},
+ hpMaster:alPulsar(()=>M_EXTRA.find(x=>x.id==='x:hpMaster').down()),padCycle:alPulsar(()=>midiCyclePads()),
+ fxAsgA:(d,m)=>{FX.asg.A=m.press;applyFx();},fxAsgB:(d,m)=>{FX.asg.B=m.press;applyFx();},
+ fxSelNext:alPulsar(()=>{FX.sel=(FX.sel+1)%FXN.length;applyFx();}),
+ fxSelPrev:alPulsar(()=>{FX.sel=(FX.sel+FXN.length-1)%FXN.length;applyFx();}),
+ fxDivDown:alPulsar(()=>{FX.div=Math.max(0,FX.div-1);applyFx();}),
+ fxDivUp:alPulsar(()=>{FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();}),
+ fxToggle:alPulsar(()=>{FX.on=!FX.on;applyFx();if(FX.on)ev('fxOn');}),
+ fxOff:alPulsar(()=>{FX.on=false;applyFx();}),
+ fxAuto:alPulsar(()=>midiTapAuto()),fxTap:alPulsar(()=>midiTap()),
+};
+/* pads: la nota de la FLX4 dice el modo; con SHIFT llega por otro canal */
+function deckPad(d,conShift,modo,i,press){
+ const el=$$('.pad',d.el)[i],flash=hold=>{if(!el)return;el.classList.add('hit');if(!hold)setTimeout(()=>el.classList.toggle('hit',false),160);};
+ if(modo==='padfx'){if(press){d.padMode='padfx';d.ui();flash(true);d.pfxDown(i);}else{if(el)el.classList.toggle('hit',false);d.pfxUp(i);}return;}
+ if(!press)return;flash(false);
+ if(modo==='hot'){d.padMode='hot';if(conShift){if(d.hot[i]!=null){d.hot[i]=null;ev('hotDel');d.ui();}}else d.hotPress(i);d.ui();return;}
+ if(modo==='jump'){d.padMode='jump';if(conShift){if(i===6||i===7){d.jumpMul=clamp((d.jumpMul||1)*(i===7?2:0.5),0.125,8);toast(`Deck ${d.id} · BEAT JUMP ×${d.jumpMul}`,900);}}else d.padPress(i);d.ui();return;}
+ if(modo==='loop'){d.padMode='loop';d.padPress(i);d.ui();return;}
+ if(modo==='samp'){d.padMode='samp';d.ui();if(conShift)stopSample(i);else if(typeof playSample==='function')playSample(i,d);return;}
+ toast('KEYBOARD y KEY SHIFT no están disponibles en DECKS',1500);
+}
+function perfilRun(a,m){
+ const p=a.split('.');
+ if(p[0]!=='A'&&p[0]!=='B'){const f=GLOBAL_ACT[a];if(f)f(null,m);return;}
+ const d=p[0]==='B'?B:A;
+ if(p[1]==='pad'||p[1]==='padS')deckPad(d,p[1]==='padS',p[2],+p[3],m.press);
+ else if(p[1]==='padGen')midiPad(d,+p[2],m.press);
+ else if(p[1]==='pm'){if(m.press)midiPadMode(d,p[2]);}
+ else if(DECK_ACT[p[1]])DECK_ACT[p[1]](d,m);
+}
+/* busca qué hace un mensaje: primero lo que aprendiste, después el perfil. Devuelve {propia|perfil} */
+function midiBuscar(st,d1){
+ const sh=SHIFT.A||SHIFT.B,type=st&0xF0,raw=(type===0x80?(0x90|(st&0x0F)):st).toString(16)+':'+d1.toString(16),k=mKey(st,d1);
+ const propia=(sh&&MIDI.smap[k])||MIDI.map[k];if(propia)return{propia};
+ const P=PERFIL();
+ let perfil=(sh&&P.capaShift[raw])||(type===0xB0?P.cc[raw]:P.notas[raw]);
+ if(!perfil&&type===0xB0&&d1>=0x20&&d1<0x40)perfil=P.cc[st.toString(16)+':'+(d1-0x20).toString(16)]; // parte fina de una perilla o fader
+ return{perfil};
+}
+const midiTexto=r=>r.propia?midiName(r.propia).replace('🎚 ','')+' (aprendida)':r.perfil?CONTROLADORAS.nombre(r.perfil):'Sin función asignada';
 function onMidi(e){
  if(window.ASSIST&&ASSIST.on){ASSIST.midi(e.data);return;}
  const [st,d1,d2=0]=e.data;const type=st&0xF0,ch=st&0x0F;let val=d2;if(type===0x80)val=0;
  MIDI.log.unshift([st.toString(16),d1.toString(16),d2]);if(MIDI.log.length>12)MIDI.log.length=12;const lg=$('#mdLog');if(lg)lg.textContent=MIDI.log.map(x=>x.join(' ')).join('\n');
+ /* el monitor anota el mensaje; en “solo escuchar” no se ejecuta nada */
+ if(window.MONITOR&&MONITOR.msg(st,d1,d2,()=>midiTexto(midiBuscar(st,d1))))return;
  if(!ready())return;resumeCtx();
  const press=val>0;
  const cc=type===0xB0;if(cc)MIDI.seen[ch+':'+d1]=1;
  // aprender: el siguiente botón / perilla que se mueva queda asignado
  if(MIDI.learn){
   const id=MIDI.learn,info=midiActions().find(x=>x.id===id)||{},pio=MIDI.prof!=='manual';
-  const isShift=pio&&type===0x90&&ch<=1&&d1===0x3F&&!/shift$/.test(id);
+  const isShift=id!=='x:shift'&&!/shift$/.test(id)&&(pio?(type===0x90&&ch<=1&&d1===0x3F):MIDI.map[mKey(st,d1)]==='x:shift');
   const lsb=cc&&d1>=0x20&&d1<0x40&&MIDI.seen[ch+':'+(d1-0x20)];
   const ok=info.cont?(cc&&!lsb):((type===0x90&&press&&!isShift)||(!pio&&cc&&val===127));
-  if(isShift)setShift(ch?B:A,press);
-  if(ok){const k=mKey(st,d1);if(!/^(smart|type)$/.test(id))mUnmap(id);MIDI.map[k]=id;midiSave();MIDI.learn=null;toast('✔ '+midiName(id).replace('🎚 ','')+' asignado ('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
+  if(isShift){if(pio)setShift(ch?B:A,press);else{setShift(A,press);setShift(B,press);}return;}
+  if(ok){const k=mKey(st,d1),conShift=!pio&&id!=='x:shift'&&(SHIFT.A||SHIFT.B),m=conShift?MIDI.smap:MIDI.map;
+   if(!/^(smart|type)$/.test(id))mUnmap(id,m);m[k]=id;midiSave();MIDI.learn=null;toast('✔ '+midiName(id).replace('🎚 ','')+' asignado '+(conShift?'con SHIFT ':'')+'('+k.replace(':',' ').toUpperCase()+')',2200);if($('#mMidi.open'))midiModal();}
   return;}
- {const k=mKey(st,d1),act=MIDI.map[k]||(MIDI.prof==='ddj200'?DDJ200[k]:null);
-  if(act){midiRun(act,type,d1,val);return;}}
- if(MIDI.prof==='manual')return;
- if(type===0x90||type===0x80){
-  if(ch<=1){const d=ch?B:A;
-   switch(d1){
-    case 0x3F:setShift(d,press);break;
-    case 0x1B:if(press)midiPadMode(d,'hot');break;
-    case 0x1E:if(press)midiPadMode(d,'padfx');break;
-    case 0x20:if(press)midiPadMode(d,'jump');break;
-    case 0x6D:if(press)midiPadMode(d,'loop');break;
-    case 0x22:if(press)midiPadMode(d,'samp');break;
-    case 0x69:case 0x6B:case 0x6F:if(press)toast('KEYBOARD, PAD FX 2 y KEY SHIFT no están disponibles en DECKS',1500);break;
-    case 0x0B:if(press){if(SHIFT[d.id])return;d.togglePlay();}break;
-    case 0x0E:break;
-    case 0x0C:if(press)d.cueDown();else d.cueUp();break;
-    case 0x48:if(press&&d.loaded){d.playing=false;d.send({t:'play',v:false,hard:true});d.seek(d.cue);d.ui();}break;
-    case 0x36:case 0x67:if(!d.loaded)break;if(press){d.touching=true;if(d.mode==='vinyl'){d.scratching=true;d.scrTarget=d.posEst();d.send({t:'scr',on:true,r:0});}ev('touch'+d.id);}else{d.touching=false;if(d.scratching){d.scratching=false;d.send({t:'scr',on:false});}}break;
-    case 0x58:if(press)d.sync();break;
-    case 0x60:if(press){const r=$('.rng',d.el);if(r)r.click();}break;
-    case 0x10:case 0x4C:if(press){if(d.loop&&!d.loop.roll)loopAdjust(d,'s');else if(d1===0x10)d.loopIn();}break;
-    case 0x11:case 0x4E:if(press){if(d.loop&&!d.loop.roll)loopAdjust(d,'e');else if(d1===0x11)d.loopOut();}break;
-    case 0x50:if(press)reloop(d);break;
-    case 0x68:if(press){midiTap();toast('TAP BPM',600);}break;
-    case 0x4D:if(press)d.loop4();break;
-    case 0x51:if(press)d.cueLoopCall(-1);break;
-    case 0x53:if(press)d.cueLoopCall(1);break;
-    case 0x3E:if(press)memDelete(d);break;
-    case 0x3D:if(press)memSave(d);break;
-    case 0x54:if(press){const p=$(`.ch[data-id=${d.id}] .pfl`);if(p)p.click();}break;
-   }
-   return;}
-  if(ch>=7&&ch<=10){const d=ch<=8?A:B,sh=(ch===8||ch===10),grp=d1&0x70,i=d1&0x07;
-   const padEl=()=>$$('.pad',d.el)[i];const flash=hold=>{const e=padEl();if(!e)return;e.classList.add('hit');if(!hold)setTimeout(()=>e.classList.toggle('hit',false),160);};
-   if(grp===0x10||grp===0x50){if(press){d.padMode='padfx';d.ui();flash(true);d.pfxDown(i);}else{const e=padEl();if(e)e.classList.toggle('hit',false);d.pfxUp(i);}return;}
-   if(!press)return;flash(false);
-   if(grp===0x00){d.padMode='hot';if(sh){if(d.hot[i]!=null){d.hot[i]=null;ev('hotDel');d.ui();}}else d.hotPress(i);d.ui();return;}
-   if(grp===0x20){d.padMode='jump';if(sh){if(i===6||i===7){d.jumpMul=clamp((d.jumpMul||1)*(i===7?2:0.5),0.125,8);toast(`Deck ${d.id} · BEAT JUMP ×${d.jumpMul}`,900);}}else d.padPress(i);d.ui();return;}
-   if(grp===0x60){d.padMode='loop';d.padPress(i);d.ui();return;}
-   if(grp===0x30){d.padMode='samp';d.ui();if(sh)stopSample(i);else if(typeof playSample==='function')playSample(i,d);return;}
-   toast('KEYBOARD y KEY SHIFT no están disponibles en DECKS',1500);return;}
-  if(ch===6){if(!press)return;
-   const sh=SHIFT.A||SHIFT.B;
-   if(d1===0x68||(d1===0x46&&sh))rbRelated();else if(d1===0x7A||(d1===0x47&&sh))rbFull();
-   else if(d1===0x46)midiLoad(A);else if(d1===0x47)midiLoad(B);else if(d1===0x41)rbToggleFocus();else if(d1===0x42)rbFolder();return;}
-  if(ch===4||ch===5){
-   if(d1===0x10||d1===0x11){FX.asg[ch===4?'A':'B']=press;applyFx();return;}
-   if(!press)return;
-   const fsh=SHIFT.A||SHIFT.B;
-   if(fsh&&(d1===0x4A||d1===0x66)){midiTapAuto();return;}
-   if(fsh&&![0x63,0x64,0x47,0x43,0x10,0x11].includes(d1)){midiTap();return;}
-   if(d1===0x63){FX.sel=(FX.sel+1)%FXN.length;applyFx();}else if(d1===0x64){FX.sel=(FX.sel+FXN.length-1)%FXN.length;applyFx();}
-   else if(d1===0x4A){FX.div=Math.max(0,FX.div-1);applyFx();}else if(d1===0x4B){FX.div=Math.min(FXDIV.length-1,FX.div+1);applyFx();}
-   else if(d1===0x47){FX.on=!FX.on;applyFx();if(FX.on)ev('fxOn');}else if(d1===0x43){FX.on=false;applyFx();}
-   return;}
-  return;}
- if(type===0xB0){
-  const lsb=d1>=0x20&&d1<0x40,base=lsb?d1-0x20:d1,key=ch+':'+base;
-  if(!lsb&&d1<0x20)MIDI.msb[key]=val;
-  const msb=MIDI.msb[key]!=null?MIDI.msb[key]:val,v=lsb?hiRes(key,msb,val):val/127;
-  if(ch<=1){const d=ch?B:A,C=CTL[d.id];
-   if(d1===0x22){jogTicks(d,val-64,'scratch');return;}
-   if(d1===0x23||d1===0x21){jogTicks(d,val-64,'bend');return;}
-   if(d1===0x29){jogTicks(d,val-64,'search');return;}
-   if(base===0x00){if(lsb||d1===0x00){let pv=v*2-1;if(MIDI.inv)pv=-pv;d.pitchF.set(clamp(pv,-1,1));}return;}
-   if(base===0x13){C.fader&&C.fader.set(v);return;}
-   const cv=clamp(v*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;
-   if(base===0x04){C.gain&&C.gain.set(cen);return;}
-   if(base===0x07){C.hi&&C.hi.set(cen);return;}
-   if(base===0x0B){C.mid&&C.mid.set(cen);return;}
-   if(base===0x0F){C.low&&C.low.set(cen);return;}
-   if(base===0x17){C.filter&&C.filter.set(cen);return;}
-   return;}
-  if(ch===6){
-   if(d1===0x64){waveZoom(val<64?val:val-128);return;}
-   if(d1===0x40){const n=val<64?val:val-128;if(SHIFT.A||SHIFT.B)waveZoom(n);else rbBrowse(n);return;}
-   if(base===0x1F){XF&&XF.set(clamp(v*2-1,-1,1));return;}
-   const cv=clamp(v*2-1,-1,1),cen=Math.abs(cv)<0.025?0:cv;
-   if(base===0x17){CTL.A.filter&&CTL.A.filter.set(cen);return;}
-   if(base===0x18){CTL.B.filter&&CTL.B.filter.set(cen);return;}
-   if(base===0x0C){CTL.hpmix&&CTL.hpmix.set(v);return;}
-   return;}
-  if(ch===4&&base===0x02){CTL.fxlvl&&CTL.fxlvl.set(v);return;}
- }
+ const r=midiBuscar(st,d1);
+ if(r.propia){midiRun(r.propia,type,d1,val);return;}
+ if(!r.perfil)return;
+ let v=0;
+ if(cc){const lsb=d1>=0x20&&d1<0x40,key=ch+':'+(lsb?d1-0x20:d1);if(!lsb&&d1<0x20)MIDI.msb[key]=val;const msb=MIDI.msb[key]!=null?MIDI.msb[key]:val;v=lsb?hiRes(key,msb,val):val/127;}
+ perfilRun(r.perfil,{press,val,v,type,d1});
 }
 const M_GROUPS=['Deck A','Deck B','Mezclador','Efectos y volumen','Navegador'];
-const M_NOTES={
- flx4:'Mapa precargado. Responden: PLAY, CUE, SHIFT, BEAT SYNC, jog, TEMPO, loop, los 8 pads, TRIM, EQ, CFX, faders, crossfader, CUE de audífonos, BEAT FX y el navegador.<br><b>Con SHIFT:</b> CUE = al inicio · SYNC = rango de tempo · ◀ CALL = borrar cue de memoria · ▶ CALL = guardarlo · 4 BEAT = reloop · 🎧 CUE = Tap BPM · LOAD 1 = temas relacionados · LOAD 2 = biblioteca completa · girar BROWSE = zoom de onda · pulsar BROWSE = abrir carpeta · pads: borrar hot cue, beat down/up, detener sampler.<br><b>Sin SHIFT:</b> LOAD dos veces = instant double · IN/OUT con loop activo = ajustar con el jog.',
- ddj200:'Mapa precargado, <b>todavía sin probar con el equipo</b>: PLAY, CUE, SHIFT, BEAT SYNC, jog, TEMPO, EQ, CFX, faders, crossfader, CUE de audífonos, botón MASTER, los 8 pads (siguen el modo que ves en pantalla), SHIFT + 🎧 CUE = cargar tema y TRANSITION FX = cambiar modo de pads. Si algo no responde, asígnalo abajo. La DDJ-200 no trae tarjeta de sonido: para pre-escuchar usa en 🔊 Salida “Audífonos divididos” con su cable divisor.',
- manual:'Sin mapa previo: pulsa <b>Aprender</b> en cada función y luego toca el botón o mueve la perilla en tu controladora.'};
 let midiOpenGrp={};
 function midiModal(){
  let m=$('#mMidi');if(!m){m=document.createElement('div');m.className='modal';m.id='mMidi';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close')){m.classList.remove('open');MIDI.learn=null;}});}
  const old=$('.mbox',m),top=old&&m.classList.contains('open')?old.scrollTop:0;
- const codes={};Object.keys(MIDI.map).forEach(q=>(codes[MIDI.map[q]]=codes[MIDI.map[q]]||[]).push(q));
+ const codes={};const anota=(q,a,p)=>(codes[a]=codes[a]||[]).push(p+q);Object.keys(MIDI.map).forEach(q=>anota(q,MIDI.map[q],''));Object.keys(MIDI.smap).forEach(q=>anota(q,MIDI.smap[q],'SHIFT '));
  const acts=midiActions();
  const row=a=>{const qs=codes[a.id]||[];return `<div class="kbRow"><span>${esc(a.t)} <small class="mut">${MIDI.learn===a.id?'— esperando… toca el control':qs.length?'('+qs.map(x=>x.replace(':',' ').toUpperCase()).join(', ')+')':''}</small></span><button class="btn" data-learn="${esc(a.id)}">${MIDI.learn===a.id?'Cancelar':'Aprender'}</button><button class="kbx" data-unlearn="${esc(a.id)}" title="Quitar" ${qs.length?'':'disabled'}>✕</button></div>`;};
  const groups=M_GROUPS.map(g=>{const L=acts.filter(a=>a.grp===g),n=L.filter(a=>codes[a.id]).length;return `<details class="th" data-g="${g}" ${midiOpenGrp[g]?'open':''}><summary>${g} <small class="mut">(${n} asignadas por ti · ${L.length} funciones)</small></summary><div>${L.map(row).join('')}</div></details>`;}).join('');
  m.innerHTML=`<div class="mbox"><h2>🎛 Controladora<button class="x" data-close>✕</button></h2>
  <p id="mdSt" style="font-weight:700">${esc(MIDI.status)}</p>
  <p style="font-size:13.5px;line-height:1.5">Conecta la controladora por USB y toca <b>Conectar</b>. Funciona en la app de Mac, en Chrome o Edge y en el instalador de Windows. Dentro de claude.ai no está disponible.</p>
+ ${MIDI.puertos.length>1?`<label class="tg" style="border:none"><span>Usar esta controladora</span><select id="mdPick" class="in" style="width:auto">${MIDI.puertos.map(n=>`<option ${MIDI.ins[0]&&MIDI.ins[0].name===n?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
+ <div class="brow"><button class="btn acc" id="mdMon">🔎 Monitor MIDI</button><button class="btn" id="mdPrueba">🧭 Prueba guiada</button></div>
  <label class="tg" style="border:none"><span>Modelo</span><select id="mdProf" class="in" style="width:auto"><option value="auto" ${MIDI.force==='auto'?'selected':''}>Automático (${MPROF[MIDI.prof]})</option>${Object.keys(MPROF).map(k=>`<option value="${k}" ${MIDI.force===k?'selected':''}>${MPROF[k]}</option>`).join('')}</select></label>
- <p class="mut" style="font-size:13px;line-height:1.5">${M_NOTES[MIDI.prof]}</p>
+ <p class="mut" style="font-size:13px;line-height:1.5">${PERFIL().nota}</p>
+ ${MIDI.prof==='manual'?`<label class="tg" style="border:none"><span>Nombre de este perfil</span><input id="mdNom" class="in" style="width:200px" value="${esc(LS.get('dj_midi_nombre',''))}" placeholder="Mi controladora"></label>`:''}
  <div class="brow"><button class="btn acc" id="mdGo">Conectar</button><label class="btn"><input type="checkbox" id="mdInv" ${MIDI.inv?'checked':''}> Invertir TEMPO</label><button class="btn" id="mdRoute">🔊 Salida de audio</button></div>
  <h3>Últimas señales</h3><pre class="aiout" id="mdLog" style="font-size:12px;min-height:40px">${esc(MIDI.log.map(x=>x.join(' ')).join('\n'))||'Mueve un control de la controladora…'}</pre>
  <h3>Aprender botones y perillas</h3>
  <p class="mut" style="font-size:12.5px;line-height:1.5">Pulsa <b>Aprender</b> y luego pulsa el botón (o mueve la perilla / el jog) en la controladora. Lo que asignes manda por encima del mapa precargado; ✕ lo quita. 🎚 marca las funciones de perilla, fader o jog.</p>
  <div id="mdLearn">${groups}</div>
- <div class="brow"><button class="btn" id="mdExp">Copiar mi mapa</button><button class="btn" id="mdImp">Pegar mapa</button><button class="btn" id="mdClr">Borrar mis asignaciones</button></div></div>`;
+ <div class="brow"><button class="btn" id="mdExp">Copiar mi perfil</button><button class="btn" id="mdImp">Pegar perfil</button><button class="btn" id="mdFile">Guardar en archivo</button><label class="btn">Abrir archivo<input type="file" id="mdOpen" accept=".json,application/json" hidden></label><button class="btn" id="mdClr">Borrar mis asignaciones</button></div></div>`;
  m.classList.add('open');$('.mbox',m).scrollTop=top;
  $('#mdRoute').onclick=()=>{m.classList.remove('open');MIDI.learn=null;if(window.ROUTE)ROUTE.open();};$('#mdGo').onclick=()=>midiInit(true);
  $('#mdProf').onchange=e=>{MIDI.force=e.target.value;LS.set('dj_midi_prof',MIDI.force);if(MIDI.force!=='auto')midiSetProf(MIDI.force);if(MIDI.acc)midiBind();else if(MIDI.force==='auto')midiSetProf('flx4');midiModal();};
  $$('details[data-g]',m).forEach(d=>d.ontoggle=()=>{midiOpenGrp[d.dataset.g]=d.open;});
  $$('[data-learn]',m).forEach(b=>b.onclick=()=>{MIDI.learn=MIDI.learn===b.dataset.learn?null:b.dataset.learn;midiModal();});
- $$('[data-unlearn]',m).forEach(b=>b.onclick=()=>{mUnmap(b.dataset.unlearn);midiSave();midiModal();});
+ $$('[data-unlearn]',m).forEach(b=>b.onclick=()=>{mUnmap(b.dataset.unlearn);mUnmap(b.dataset.unlearn,MIDI.smap);midiSave();midiModal();});
+ $('#mdMon').onclick=()=>{m.classList.remove('open');MIDI.learn=null;MONITOR.open();};
+ $('#mdPrueba').onclick=()=>{m.classList.remove('open');MIDI.learn=null;MONITOR.prueba(PERFIL());};
+ if($('#mdPick'))$('#mdPick').onchange=e=>{MIDI.pick=e.target.value;LS.set('dj_midi_pick',MIDI.pick);midiBind();midiModal();};
+ if($('#mdNom'))$('#mdNom').onchange=e=>{LS.set('dj_midi_nombre',e.target.value.trim().slice(0,40));midiBind();midiModal();};
  $('#mdInv').onchange=e=>{MIDI.inv=e.target.checked;LS.set('dj_midi_inv',MIDI.inv);};
- $('#mdExp').onclick=async()=>{const t=JSON.stringify(MIDI.map);try{await navigator.clipboard.writeText(t);toast('Mapa copiado',1600);}catch(e){prompt('Copia este texto:',t);}};
- $('#mdImp').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText();}catch(e){}
-  try{const o=JSON.parse(t),ids=new Set(midiActions().map(a=>a.id)),n={};Object.keys(o).forEach(k=>{if(/^[0-9a-f]{2}:[0-9a-f]{1,2}$/.test(k)&&ids.has(o[k]))n[k]=o[k];});if(!Object.keys(n).length)throw 0;MIDI.map=n;midiSave();midiModal();toast('Mapa pegado: '+Object.keys(n).length+' controles',2000);}catch(e){toast('Copia primero un mapa válido y vuelve a tocar “Pegar mapa”',2600);}};
- $('#mdClr').onclick=()=>{if(!confirm('¿Borrar todas tus asignaciones de '+MPROF[MIDI.prof]+'?'))return;MIDI.map={};midiSave();midiModal();};
+ const perfilTxt=()=>JSON.stringify({decksPerfil:1,perfil:MIDI.prof,nombre:MIDI.name||MPROF[MIDI.prof],map:MIDI.map,smap:MIDI.smap});
+ const usarPerfil=t=>{try{const o=JSON.parse(t),ids=new Set(midiActions().map(a=>a.id));
+   const limpia=x=>{const n={};Object.keys(x||{}).forEach(k=>{if(/^[0-9a-f]{2}:[0-9a-f]{1,2}$/.test(k)&&ids.has(x[k]))n[k]=x[k];});return n;};
+   const map=limpia(o.decksPerfil?o.map:o),smap=limpia(o.decksPerfil?o.smap:{});if(!Object.keys(map).length&&!Object.keys(smap).length)throw 0;
+   MIDI.map=map;MIDI.smap=smap;midiSave();if(o.nombre&&MIDI.prof==='manual')LS.set('dj_midi_nombre',String(o.nombre).slice(0,40));midiModal();toast('Perfil cargado: '+(Object.keys(map).length+Object.keys(smap).length)+' controles',2000);return true;}catch(e){return false;}};
+ $('#mdExp').onclick=async()=>{const t=perfilTxt();try{await navigator.clipboard.writeText(t);toast('Perfil copiado',1600);}catch(e){prompt('Copia este texto:',t);}};
+ $('#mdImp').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText();}catch(e){}if(!usarPerfil(t))toast('Copia primero un perfil válido y vuelve a tocar “Pegar perfil”',2600);};
+ $('#mdFile').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([perfilTxt()],{type:'application/json'}));a.download='decks-controladora-'+MIDI.prof+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+ $('#mdOpen').onchange=async e=>{const f=e.target.files[0];if(f&&!usarPerfil(await f.text()))toast('Ese archivo no es un perfil de DECKS',2400);};
+ $('#mdClr').onclick=()=>{if(!confirm('¿Borrar todas tus asignaciones de '+MPROF[MIDI.prof]+'?'))return;MIDI.map={};MIDI.smap={};midiSave();midiModal();};
 }
 
 /* ---------- AUTO MIX ---------- */
@@ -1650,6 +1707,7 @@ const HELP={
  settings:{t:'Ajustes',sel:()=>['#btnSet'],how:['Toca ⚙ arriba a la derecha y activa la opción.','O usa “Preparar decks”, que lo deja listo.'],flx:'Se cambia en la pantalla de DECKS.'},
  phase:{t:'Fase y frases',sel:()=>['#phaseC','#coachTxt'],how:['Mira la barra de fase arriba a la izquierda: verde = bombos juntos; rojo = separados.','El coach, al lado, te dice si el deck que entra va rápido, lento, adelantado o atrasado.'],flx:'Se mira en la pantalla de DECKS.'}
 };
+function ayudaControl(k,h){const p=PERFIL();return p.id==='flx4'?h.flx:(p.ayuda[k]||p.ayuda['*']||h.flx.replace(/FLX4/g,p.nombre));}
 const HRULES=[[/TAP/,'tap'],[/curva|SUAVE/,'curve'],[/crossfader/i,'xf'],[/Preparar decks|Carga|CARGAR/,'load'],[/LOW/,'low'],[/CFX|filtro/i,'cfx'],[/TRIM/,'trim'],[/contador de compases/,'counter'],[/pitch/i,'pitch'],[/◀/,'nudge'],[/modo JOG|modo VINYL/,'mode'],[/disco|jog/i,'platter'],[/SYNC/,'sync'],[/4 BEAT|loop/i,'l4'],[/pad|HOT CUE/i,'pads'],[/fader de A|fader/,'fader'],[/Ocultar BPM|Ajustes/,'settings'],[/\bCUE\b/,'cue'],[/PLAY|play|Reproduce|Lanza|Pausa/,'play'],[/fase|compás|frase|graves/i,'phase']];
 function helpKeys(txt){const ks=[];for(const [re,k] of HRULES)if(re.test(txt)&&!ks.includes(k))ks.push(k);return ks.slice(0,2);}
 function helpDeck(txt){const a=/\bA\b/.test(txt),b=/\bB\b/.test(txt);return a&&b?'AB':b?'B':'A';}
@@ -1667,13 +1725,13 @@ function showHelp(){
  const ks=helpKeys(txt),d=helpDeck(txt);fullMixerForLesson();
  const parts=ks.map(k=>HELP[k]);const box=$('#helpBox');
  box.innerHTML=`<div class="hbH"><b>❓ Cómo hacer este paso</b><button class="x" id="hbX" aria-label="Cerrar">✕</button></div><p class="hbStep">${esc(txt)}</p>
- ${parts.length?parts.map(h=>`<h4>${esc(h.t)}</h4><ol>${h.how.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="hbF">🎛 <b>En tu FLX4:</b> ${esc(h.flx)}</p>`).join(''):'<p>Sigue el texto del paso y mira el coach en la parte de arriba: te dice qué ajustar.</p>'}
+ ${parts.length?parts.map((h,n)=>`<h4>${esc(h.t)}</h4><ol>${h.how.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="hbF">🎛 <b>En tu ${esc(PERFIL().id==='manual'?'controladora':PERFIL().nombre)}:</b> ${esc(ayudaControl(ks[n],h))}</p>`).join(''):'<p>Sigue el texto del paso y mira el coach en la parte de arriba: te dice qué ajustar.</p>'}
  <div class="brow">${parts.length?'<button class="btn acc" id="hbShow">👉 Muéstrame dónde</button>':''}<button class="btn" id="hbSkip">Saltar este paso</button><button class="btn ai" id="hbAI">🧠 Pregúntale al coach</button></div><div class="aiout" id="hbOut"></div>`;
  box.hidden=false;HELPSTEP.nag=false;$('#helpFab')&&$('#helpFab').classList.remove('nag');
  $('#hbX').onclick=()=>{box.hidden=true;hlHide();};
  if($('#hbShow'))$('#hbShow').onclick=()=>hlShow(ks.flatMap(k=>HELP[k].sel(d)));
  $('#hbSkip').onclick=()=>{box.hidden=true;hlHide();if(RUN&&!RUN.done&&!$('#pracCard').hidden){RUN.step++;if(RUN.step>=RUN.d.goals.length)finishDrill();else renderRun();}else{const b=$('#lcSkip');if(b)b.click();}};
- $('#hbAI').onclick=()=>askAI(aiPrompt('Estoy atascado en este paso de una lección de DECKS: "'+txt+'". Explícame en pasos muy simples qué hacer, qué debería escuchar y cómo hacerlo con la controladora Pioneer DDJ-FLX4 si aplica.',coachContext()),$('#hbOut'),$('#hbAI'));
+ $('#hbAI').onclick=()=>askAI(aiPrompt('Estoy atascado en este paso de una lección de DECKS: "'+txt+'". Explícame en pasos muy simples qué hacer, qué debería escuchar y cómo hacerlo con la controladora '+PERFIL().nombre+' si aplica.',coachContext()),$('#hbOut'),$('#hbAI'));
  if(parts.length)hlShow(ks.flatMap(k=>HELP[k].sel(d)));
 }
 let lessonMx=false;

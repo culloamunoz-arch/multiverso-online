@@ -241,7 +241,7 @@ function refLeds(){
   if(fb)fb.classList.toggle('dim',!on);
  }else if(fb)fb.classList.toggle('dim',false);
  const M=window.PULSE&&PULSE._MIDI;
- if(M&&M.outs&&M.outs.length){const on2=(typeof FX!=='undefined'&&FX.on)?on:false;if(ledSent.fx!==on2||force){ledSent.fx=on2;M.outs.forEach(o=>{try{o.send([0x94,0x47,on2?0x7F:0]);o.send([0x95,0x47,on2?0x7F:0]);}catch(e){}});}}
+ if(M&&M.outs&&M.outs.length&&M.prof==='flx4'){const on2=(typeof FX!=='undefined'&&FX.on)?on:false;if(ledSent.fx!==on2||force){ledSent.fx=on2;M.outs.forEach(o=>{try{o.send([0x94,0x47,on2?0x7F:0]);o.send([0x95,0x47,on2?0x7F:0]);}catch(e){}});}}
 }
 setInterval(()=>{try{if(A&&B)refLeds();}catch(e){}},80);
 })();
