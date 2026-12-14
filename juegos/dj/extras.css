@@ -313,3 +313,45 @@ body.demo-on #helpFab,body.demo-on #helpBox{display:none!important}
 #midiMon .mmE.mal{color:var(--warn,#ffb347)}
 #midiMon .mmAv{font-size:11.5px}
 #midiMon textarea{width:100%;height:38vh;background:#0b0c0e;color:#ddd;border:1px solid #333;border-radius:6px;font:11px/1.5 'JetBrains Mono',monospace;padding:8px;white-space:pre;box-sizing:border-box}
+
+/* biblioteca en la Academia: temas del ejercicio y grid */
+.flot{position:fixed;right:12px;bottom:12px;z-index:75;width:min(380px,94vw);max-height:80vh;overflow:auto;background:#14161b;border:1px solid #3a3d47;border-radius:12px;padding:12px;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.flot.alto{height:70vh;display:flex;flex-direction:column;overflow:hidden}
+.flot[hidden],#ejRow[hidden]{display:none}
+.flot button,#ejRow button,#ejRow select,.flot select{background:#1f222a;border:1px solid #3a3d47;border-radius:7px;color:#e9ecf5;padding:6px 9px;font:inherit;cursor:pointer}
+.flotT{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.flotF{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.flotP{margin:8px 0 0;font-size:11.5px;color:#a9adb9;width:100%}
+.gdB>b{font:700 24px 'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+#ejBusca{background:#0f1115;border:1px solid #3a3d47;border-radius:7px;color:#e9ecf5;padding:7px 9px;margin-bottom:6px}
+.ejLista{overflow:auto;display:flex;flex-direction:column;gap:4px}
+.flot .ejLista button{text-align:left}
+.flot .ejLista button.no{opacity:.5}
+#ejRow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:8px 0;font-size:11.5px}
+#ejRow .ejT{text-align:left;max-width:100%}
+.dhead .gridb{background:none;border:1px solid #3a3d47;border-radius:5px;color:#a9adb9;font-size:9.5px;padding:1px 5px;margin-left:4px;cursor:pointer}
+.dhead .gridb.duda{color:#ffd23f;border-color:#ffd23f}
+.evF{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:5px 0;border-top:1px solid #2a2d35}
+.evF b{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.evF b.si{color:#b8ff3c}.evF b.med{color:#ffd23f}.evF b.no{color:#ff4d5e}
+.evF small{width:100%;color:#a9adb9}
+
+/* tus estilos */
+#btnEst{width:100%;margin-bottom:10px}
+.estF{display:flex;gap:6px;margin:4px 0}
+.estF button{background:#1a1d24;border:1px solid #30333d;border-radius:8px;color:#e9ecf5;cursor:pointer;font:inherit}
+.estS{width:38px;color:#5a5d68!important}
+.estS.on{color:#ffd23f!important;border-color:#ffd23f!important}
+.estN{flex:1;display:flex;justify-content:space-between;position:relative;padding:9px 10px;overflow:hidden;text-align:left}
+.estN small{color:#a9adb9;font-variant-numeric:tabular-nums}
+.estN i{position:absolute;left:0;bottom:0;height:3px;background:#b8ff3c}
+.estT{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #2a2d35}
+.estT select{background:#1f222a;color:#e9ecf5;border:1px solid #3a3d47;border-radius:7px;padding:4px}
+.estR{display:grid;grid-template-columns:auto repeat(16,1fr);gap:2px;align-items:center;margin:10px 0;font-size:10px}
+.estR span{padding-right:6px;color:#a9adb9}
+.estR i{height:16px;background:#22252d;border-radius:2px}
+.estR i.uno{box-shadow:inset 2px 0 0 #5a5d68}
+.estR i.x{background:#b8ff3c}
+.estP{background:#1a1d24;border:1px solid;border-radius:6px;color:#e9ecf5;margin:2px;padding:4px 7px;font-size:11px;cursor:pointer}
+/* ejercicio «¿se llevan bien?»: la respuesta no puede estar a la vista */
+body.mz-ciego #pbA,body.mz-ciego #pbB,body.mz-ciego #pbC,body.mz-ciego .dsub .key,body.mz-ciego #rbBrowser{visibility:hidden}

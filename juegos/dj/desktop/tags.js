@@ -15,7 +15,7 @@ function text(buf){
 }
 function id3(tag){
   const out={},v=tag[3],end=Math.min(tag.length,10+syncsafe(tag,6));let i=10;
-  const NAME={TBPM:'bpm',TKEY:'key',TIT2:'title',TPE1:'artist'};
+  const NAME={TBPM:'bpm',TKEY:'key',TIT2:'title',TPE1:'artist',TCON:'genre'};
   while(i+10<=end&&tag[i]){
     const id=tag.toString('latin1',i,i+4),size=v>=4?syncsafe(tag,i+4):tag.readUInt32BE(i+4);
     if(size<=0||i+10+size>tag.length)break;
@@ -45,7 +45,7 @@ async function flac(fh){
     if((h[0]&127)===4){
       const d=await read(fh,p+4,Math.min(len,MAX)),out={};let i=4+d.readUInt32LE(0);let count=d.readUInt32LE(i);i+=4;
       while(count--&&i+4<=d.length){const l=d.readUInt32LE(i);i+=4;const s=d.toString('utf8',i,i+l);i+=l;const eq=s.indexOf('=');
-        const k={BPM:'bpm',INITIALKEY:'key',KEY:'key',TITLE:'title',ARTIST:'artist'}[s.slice(0,eq).toUpperCase()];if(k)out[k]=s.slice(eq+1).trim();}
+        const k={BPM:'bpm',INITIALKEY:'key',KEY:'key',TITLE:'title',ARTIST:'artist',GENRE:'genre'}[s.slice(0,eq).toUpperCase()];if(k)out[k]=s.slice(eq+1).trim();}
       return out;
     }
     if(h[0]&128)break;p+=4+len;}
@@ -76,7 +76,7 @@ async function scan(roots){
   for(let i=0;i<files.length;i+=24){
     out.push(...await Promise.all(files.slice(i,i+24).map(async f=>{
       const t=await tagsOf(f),stem=path.basename(f,path.extname(f));
-      return {path:f,file:path.basename(f),folder:path.basename(path.dirname(f)),title:t.title||stem,artist:t.artist||'',bpm:parseFloat(t.bpm)||0,key:t.key||''};
+      return {path:f,file:path.basename(f),folder:path.basename(path.dirname(f)),title:t.title||stem,artist:t.artist||'',bpm:parseFloat(t.bpm)||0,key:t.key||'',genre:t.genre||''};
     })));
   }
   return out;

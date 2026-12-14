@@ -326,7 +326,7 @@ function onLoad(d){
   if(d.pa){
    if(DEMOS.find(x=>x.id===meta.id)){DEMO_AN[meta.id]={energy:d.pa.energy,diff:d.pa.diff};LS.set('dj_demo_an',DEMO_AN);}
    if(meta.file)addUserFile(meta.file,{bpm:d.bpm,fb:d.firstBeat,an:d.pa});
-   else if(meta.libId)updUser(meta.libId,{bpm:d.bpm,fb:d.firstBeat,cam:d.pa.cam,energy:d.pa.energy,diff:d.pa.diff,dur:Math.round(d.len/d.sr)});
+   else if(meta.libId)updUser(meta.libId,{bpm:d.bpm,fb:d.firstBeat,cam:d.pa.cam,energy:d.pa.energy,diff:d.pa.diff,dur:Math.round(d.len/d.sr),fbOk:true});
   }
   renderBar(true);if(HUB.open&&HUB.tab==='coach')renderTab();
  },60);
@@ -589,13 +589,18 @@ function decodeLite(ab){const c=decodeLite.oc||(decodeLite.oc=new (window.Offlin
 async function analyzeItem(rec,lane){
  const blob=await getBlob(rec);if(!blob)return false;
  try{
+  if(window.BIBLIO)await BIBLIO.etiquetar(rec,blob);
   let buf;try{buf=await decodeLite(await blob.arrayBuffer());}catch(e){buf=await decode(await blob.arrayBuffer());}
   const meta={key:rec.cam,genre:rec.genre};let res=null;const k=1+(lane||0),w=anWorker(k);
   if(w){const ch=[buf.getChannelData(0).slice()];if(buf.numberOfChannels>1)ch.push(buf.getChannelData(1).slice());const id=++AWn;
    res=await new Promise(r=>{AWcb[id]=r;r.w=k;w.postMessage({id,sr:buf.sampleRate,ch,meta},ch.map(c=>c.buffer));});if(res.err)res=null;}
   if(!res){const pk=computePeaks(buf),b=detectBPM(pk,buf.sampleRate);res={b,an:analyzeBuf(buf,pk,b.bpm,b.firstBeat,meta)};}
   const b=res.b,an=res.an;
-  Object.assign(rec,{bpm:b.bpm,fb:b.firstBeat,cam:rec.cam||an.cam,energy:an.energy,diff:an.diff,genre:rec.genre||an.genre,dur:Math.round(buf.length/buf.sampleRate)});await saveRec(rec);return true;
+  // el BPM de tus etiquetas o corregido a mano manda sobre el análisis; la fase solo se toma si coinciden
+  const fijo=rec.src==='etiqueta'||rec.src==='manual',igual=fijo&&Math.abs(b.bpm-rec.bpm)<0.6;
+  if(rec.src==='etiqueta')rec.duda=!igual&&Math.abs(b.bpm*2-rec.bpm)>2&&Math.abs(b.bpm/2-rec.bpm)>1;
+  const grid=!fijo?{bpm:b.bpm,fb:b.firstBeat,fbOk:true,src:'auto'}:igual&&rec.src!=='manual'?{fb:b.firstBeat,fbOk:true}:{};
+  Object.assign(rec,grid,{cam:rec.cam||an.cam,energy:an.energy,diff:an.diff,genre:rec.genre||an.genre,dur:Math.round(buf.length/buf.sampleRate)});await saveRec(rec);return true;
  }catch(e){rec.bad=true;return false;}
 }
 function decode(ab){const c=ctx||decode.oc||(decode.oc=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,44100,44100));return new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});}
@@ -656,7 +661,8 @@ async function libLoad(d,it){
  if(!buf&&!fail){toast(it.fs?'Esta carpeta necesita permiso: toca 🔌 Reconectar música.':'Este tema no tiene audio: vuelve a elegir su carpeta en 🧠 Pulse → Biblioteca.',3200);return;}
  if(fail){toast('No pude abrir esa pista.',2500);return;}
  try{
-  await d.loadBuffer(buf,{id:it.id,libId:it.id,title:it.title,artist:it.artist||'Biblioteca',bpm:it.bpm||0,firstBeat:it.fb||0,key:it.cam||'',genre:it.genre||null,col:it.col||(d.id==='A'?'#ffb26b':'#7fd3ff')});
+  if(window.BIBLIO)await BIBLIO.etiquetar(it);
+  await d.loadBuffer(buf,{id:it.id,libId:it.id,findBeat:it.fbOk===false,title:it.title,artist:it.artist||'Biblioteca',bpm:it.bpm||0,firstBeat:it.fb||0,key:it.cam||'',genre:it.genre||null,col:it.col||(d.id==='A'?'#ffb26b':'#7fd3ff')});
   toast(`“${esc(it.title)}” cargado en ${d.id}`,1400);}catch(e){toast('No pude abrir esa pista.',2500);}
 }
 const LICOK=/(cc0|public\s*domain|dominio\s*p[uú]blico|creativecommons\.org\/(licenses|publicdomain)|^\s*cc[\s-]*by|creative\s*commons)/i;
@@ -1079,7 +1085,7 @@ function renderTab(){
   $$('[data-la]',b).forEach(x=>x.onclick=()=>{closeHub();libLoad(A,find(x.dataset.la));});
   $$('[data-lb]',b).forEach(x=>x.onclick=()=>{closeHub();libLoad(B,find(x.dataset.lb));});
   $$('[data-del]',b).forEach(x=>x.onclick=async()=>{if(x.dataset.c!=='1'){x.dataset.c='1';x.textContent='¿?';setTimeout(()=>{x.dataset.c='';x.textContent='✕';},2500);return;}USER=USER.filter(u=>u.id!==x.dataset.del);await idbDel(x.dataset.del);renderTab();renderLoaderLib();});
-  $$('[data-g]',b).forEach(x=>x.onchange=()=>updUser(x.dataset.g,{genre:x.value||null}).then(()=>{renderTab();renderLoaderLib();}));
+  $$('[data-g]',b).forEach(x=>x.onchange=()=>updUser(x.dataset.g,{genre:x.value||null,genreMan:true}).then(()=>{renderTab();renderLoaderLib();}));
   $('#lbFiles').onchange=e=>{const fs=[...e.target.files];e.target.value='';importFiles(fs.map(f=>({file:f,path:f.name})));};
   attachDirPicker($('#lbDirL'));
   {const dz=$('#lbDrop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on');};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=async e=>{e.preventDefault();dz.classList.remove('on');importFiles(await filesFromDrop(e.dataTransfer));};}
@@ -1793,5 +1799,7 @@ function mount(){
 }
 mount();
 ['keydown','keyup'].forEach(t=>document.addEventListener(t,e=>{if(/^(TEXTAREA|SELECT|INPUT)$/.test(e.target.tagName))e.stopImmediatePropagation();},true));
-window.PULSE={anJob,rbSize,courseHTML,courseGo,course,_MIDI:MIDI,lib:()=>LIB(),refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
+/* puente para biblio.js, mezcla.js y estilos.js: la biblioteca vive dentro de este módulo */
+const bib={users:()=>USER,LS,esc,parseCam,parseMusicalKey,camScore,DIRS,rawBlob,saveRec,updUser,dbForm,idbPutMany,libLoad,enqueue,addUserFile,renderLoaderLib};
+window.PULSE={bib,anJob,rbSize,courseHTML,courseGo,course,_MIDI:MIDI,lib:()=>LIB(),refreshLib:()=>{try{renderLoaderLib();if(HUB.open)renderTab();}catch(e){console.warn(e);}},_auto:AUTO,_autoStart:()=>autoStart(),_useDir:h=>useDir(h),_user:()=>USER,_libLoad:(d,id)=>libLoad(d,USER.find(u=>u.id===id)),_midi:d=>onMidi({data:d}),_rb:RB,ev:onEv,onLoad,tick,openHub,analyzeBuf,compat,camScore,parsePlaylist,analyzePlaylist,_C:C,_S:S};
 })();

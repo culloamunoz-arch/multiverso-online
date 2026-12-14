@@ -263,7 +263,7 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
 
 <div class="modal" id="mAcad"><div class="mbox">
  <h2>🎓 Academia DJ<button class="x" data-close>✕</button></h2>
- <p style="margin-top:0">Lecciones guiadas que revisan en vivo lo que haces, en cuatro capítulos. Dentro de cada uno, ve en orden: cada lección construye sobre la anterior.</p>
+ <p style="margin-top:0">Lecciones guiadas que revisan en vivo lo que haces, ordenadas por capítulos. Dentro de cada uno, ve en orden: cada lección construye sobre la anterior.</p>
  <div id="lesList"></div>
 </div></div>
 
@@ -415,7 +415,7 @@ let SET={hideBpm:false,coach:true,split:false,grid:true,hideDemos:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('dj_set')||'{}'))}catch(e){}
 let PROG={};try{PROG=JSON.parse(localStorage.getItem('dj_prog')||'{}')}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('dj_set',JSON.stringify(SET))}catch(e){}};
-const saveProg=()=>{try{localStorage.setItem('dj_prog',JSON.stringify(PROG))}catch(e){}};
+function saveProg(){try{localStorage.setItem('dj_prog',JSON.stringify(PROG))}catch(e){}}
 let WIN=(()=>{try{const v=+localStorage.getItem('dj_win');return v>=1.5&&v<=20?v:5;}catch(e){return 5;}})(); // segundos visibles en la onda ampliada
 const HOTC=['#ff3b5c','#ffd23f','#3dff9a','#b07cff','#ff8a3d','#34d6ff','#ff5fd0','#c8ff3c'];
 const RANGES=[6,10,16,100]; // 100 = WIDE
@@ -722,9 +722,9 @@ class Deck{
   this.send({t:'tempo',v:this.tempo()});
   this.preAn=null;this.analyzing=true;this.ui();
   const job=window.PULSE&&PULSE.anJob?await PULSE.anJob(buf,meta):null;
-  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
+  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.findBeat&&window.BIBLIO?BIBLIO.fase(job.pk,buf.sampleRate,meta.bpm):meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
   else{this.peaks=computePeaks(buf);
-  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;this.analyzing=false;}
+  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.findBeat&&window.BIBLIO?BIBLIO.fase(this.peaks,buf.sampleRate,meta.bpm):meta.firstBeat||0;this.analyzing=false;}
   else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}}
   this.loaded=true;this.cue=this.firstBeat*this.sr;this.seek(this.cue);
   this.buildVinyl();this.renderOv();this.ui();ev('load'+this.id);if(window.PULSE)PULSE.onLoad(this);
@@ -1233,7 +1233,8 @@ function meters(){
 const H=(key,cond,secs)=>{HOLD[key]=cond?(HOLD[key]||0)+FDT:0;HOLD.__last={key,secs,v:HOLD[key]};return HOLD[key]>=secs;};
 const matched=(tol=0.12)=>A.loaded&&B.loaded&&A.playing&&B.playing&&A.bpm&&B.bpm&&Math.abs(A.effBpm()-B.effBpm())<tol;
 const phaseErr=()=>Math.abs(wrapPh(B.phase()-A.phase()));
-const isDemo=(d,id)=>d.loaded&&d.meta&&d.meta.id===id;
+/* EJSUB (biblio.js): cuando la lección usa tus temas, cada demo se reemplaza por uno tuyo */
+const isDemo=(d,id)=>d.loaded&&d.meta&&d.meta.id===((window.EJSUB&&EJSUB[id])||id);
 const onDeck=id=>isDemo(A,id)||isDemo(B,id);
 /* cuenta los movimientos del crossfader (cambios entre un extremo y el centro): sirve para chirps y cortes */
 const CUTS={n:0,s:null};
@@ -1506,5 +1507,8 @@ window.addEventListener('load',()=>{
 <script src="demo.js"></script>
 <script src="teoria.js"></script>
 <script src="monitor.js"></script>
+<script src="biblio.js"></script>
+<script src="mezcla.js"></script>
+<script src="estilos.js"></script>
 </body>
 </html>
