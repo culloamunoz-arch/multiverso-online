@@ -158,7 +158,7 @@ const SIZES=[['mini','S','Mínimo'],['normal','M','Normal'],['full','L','Complet
 
 const SHIFT_HELP=[
  ['CUE','ir al inicio del tema'],['BEAT SYNC','cambiar rango de tempo'],['◀ / ▶ CALL','borrar / guardar cue o loop'],
- ['4 BEAT/EXIT','activar / soltar el loop guardado'],['LOAD 1','temas relacionados'],['LOAD 2','vista de biblioteca'],
+ ['4 BEAT/EXIT','Active Loop sí / no'],['LOAD 1','temas relacionados'],['LOAD 2','vista de biblioteca'],
  ['Girar BROWSE','zoom de la onda'],['Pulsar BROWSE','abrir carpeta'],['🎧 CUE canal','Tap BPM'],['SMART CFX','elegir preset'],
  ['BEAT ◀ / ▶','BPM automático / tap'],['FX SELECT','efecto anterior'],['BEAT FX ON','Release FX'],['Pads Hot Cue','borrar hot cue'],['Pads Sampler','detener']];
 
@@ -170,7 +170,7 @@ function onMidi(data){
   if(ch<=1){
    if(d1===0x3F){S.shift[ch]=press;draw.shift();return;}
    if(!press)return;const D=ch?'Deck 2':'Deck 1';
-   const m={0x0B:'PLAY / PAUSA',0x0C:'CUE',0x48:'SHIFT+CUE · al inicio',0x58:'BEAT SYNC',0x60:'SHIFT+SYNC · rango de tempo',0x10:'LOOP IN',0x11:'LOOP OUT',0x4D:'4 BEAT / EXIT',0x50:'SHIFT+4 BEAT · loop guardado',0x51:'CALL ◀',0x53:'CALL ▶',0x3E:'SHIFT+CALL ◀ · borrar',0x3D:'SHIFT+CALL ▶ · guardar',0x54:'🎧 CUE',0x68:'SHIFT+🎧 · Tap BPM'}[d1];
+   const m={0x0B:'PLAY / PAUSA',0x0C:'CUE',0x48:'SHIFT+CUE · al inicio',0x58:'BEAT SYNC',0x60:'SHIFT+SYNC · rango de tempo',0x10:'LOOP IN',0x11:'LOOP OUT',0x4D:'4 BEAT / EXIT',0x50:'SHIFT+4 BEAT · Active Loop',0x51:'CALL ◀',0x53:'CALL ▶',0x3E:'SHIFT+CALL ◀ · borrar',0x3D:'SHIFT+CALL ▶ · guardar',0x54:'🎧 CUE',0x68:'SHIFT+🎧 · Tap BPM'}[d1];
    if(m)log(D+': '+m);return;}
   if(!press)return;
   if(ch===6){const m={0x46:'LOAD → Deck 1',0x47:'LOAD → Deck 2',0x68:'SHIFT+LOAD 1 · relacionados',0x7A:'SHIFT+LOAD 2 · biblioteca',0x41:'BROWSE pulsado',0x42:'SHIFT+BROWSE · carpeta'}[d1];if(m)log(m);return;}

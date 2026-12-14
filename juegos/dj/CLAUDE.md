@@ -13,12 +13,17 @@ La edición 05k mezcló 45 minutos seguidos con una DDJ-FLX4 y se sintió muy se
 
 ## Estructura
 
-Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`, `assist.js`, `session.js`, `demo.js`, `teoria.js`. `onda.js` va antes de `pulse.js`.
+Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`, `assist.js`, `session.js`, `demo.js`, `teoria.js`, `monitor.js`, `biblio.js`, `mezcla.js`, `estilos.js`. `onda.js` y `controladoras.js` van antes de `pulse.js`.
 
 | Archivo | Qué hace |
 |---|---|
 | `index.html` | Decks, mezclador, efectos y casi todo el estilo base |
 | `pulse.js` | Motor de la app: audio, decks, biblioteca y el coach/Academia (el archivo más grande, ~1600 líneas muy densas) |
+| `controladoras.js` | Perfiles MIDI por controladora (FLX4, DDJ-200, otra): mensajes, SHIFT, luces, ayudas y prueba guiada. Estado de cada función en `CONTROLADORAS.md` |
+| `monitor.js` | Monitor MIDI en pantalla y prueba guiada |
+| `biblio.js` | Etiquetas (BPM, tono, género), corrección de grid y la Academia con temas propios. Accede a la biblioteca por `PULSE.bib` |
+| `mezcla.js` | Capítulo «Mezcla entre estilos» y la evaluación de transiciones |
+| `estilos.js` | Tus géneros, su teoría, favoritos (`dj_fav`) y una lección por estilo |
 | `route.js` | Salida de audio: modos `stereo`, `split` y `flx4` (canales 1-2 monitores, 3-4 audífonos) |
 | `keys.js` | Teclado para usar DECKS sin controladora, asignable y guardado en `localStorage` (`dj_keys`) |
 | `size.js` | Ajuste de la interfaz a la pantalla (`dj_size`) |
@@ -34,6 +39,8 @@ Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<sty
 | `desktop/` | Envoltorio Electron: `main.js`, `preload.js`, `splash.html` (apertura: solo el logo), `tags.js` (BPM y tono de las etiquetas), `prepare.js`, ayudante nativo CoreAudio en `native/` |
 
 Detalles que ya mordieron:
+- El progreso de la Academia se guarda por posición en `LESSONS`: los capítulos nuevos se agregan siempre al final (orden: teoría, mezcla, estilos).
+- `pulse.js` es un módulo cerrado: desde otro archivo solo se ve lo que expone `window.PULSE`.
 - `desktop/prepare.js` copia una lista fija de archivos a `desktop/app/`. Si añades un archivo que la app necesita, agrégalo ahí (así se hizo con `fonts/`).
 - Una regla en `extras.css` pierde contra una más específica en el CSS base: el efecto fue que `.cfxt` seguía en 8px hasta usar `.cfxr .cfxt`.
 - Las preferencias se guardan en `localStorage`, siempre dentro de `try/catch`.

@@ -263,7 +263,7 @@ canvas.plat{display:block;width:100%;max-width:min(100%,52vh);aspect-ratio:1;tou
 
 <div class="modal" id="mAcad"><div class="mbox">
  <h2>🎓 Academia DJ<button class="x" data-close>✕</button></h2>
- <p style="margin-top:0">Lecciones guiadas que revisan en vivo lo que haces, en cuatro capítulos. Dentro de cada uno, ve en orden: cada lección construye sobre la anterior.</p>
+ <p style="margin-top:0">Lecciones guiadas que revisan en vivo lo que haces, ordenadas por capítulos. Dentro de cada uno, ve en orden: cada lección construye sobre la anterior.</p>
  <div id="lesList"></div>
 </div></div>
 
@@ -415,10 +415,11 @@ let SET={hideBpm:false,coach:true,split:false,grid:true,hideDemos:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('dj_set')||'{}'))}catch(e){}
 let PROG={};try{PROG=JSON.parse(localStorage.getItem('dj_prog')||'{}')}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('dj_set',JSON.stringify(SET))}catch(e){}};
-const saveProg=()=>{try{localStorage.setItem('dj_prog',JSON.stringify(PROG))}catch(e){}};
+function saveProg(){try{localStorage.setItem('dj_prog',JSON.stringify(PROG))}catch(e){}}
 let WIN=(()=>{try{const v=+localStorage.getItem('dj_win');return v>=1.5&&v<=20?v:5;}catch(e){return 5;}})(); // segundos visibles en la onda ampliada
 const HOTC=['#ff3b5c','#ffd23f','#3dff9a','#b07cff','#ff8a3d','#34d6ff','#ff5fd0','#c8ff3c'];
-const RANGES=[6,10,16];
+const RANGES=[6,10,16,100]; // 100 = WIDE
+const rangoTxt=r=>r===100?'WIDE':'±'+r+'%';
 const LOOPSZ=[0.25,0.5,1,2,4,8,16,32];
 const JUMPSZ=[-1,-2,-4,-8,1,2,4,8];
 const SAMPCOL=['#ff5a5a','#ffb347','#ffd23f','#7be0ff','#ff6ad5','#a98bff','#4dffb8','#c8ff3c'];
@@ -658,7 +659,7 @@ class Deck{
  }
  get sr(){return ctx?ctx.sampleRate:44100}
  get other(){return this===A?B:A}
- tempo(){return 1+this.pitchVal*this.range/100}
+ tempo(){return Math.max(0.05,1+this.pitchVal*this.range/100)}
  pct(){return this.pitchVal*this.range}
  effBpm(){return this.bpm*this.tempo()}
  posEst(){if(!this.loaded)return 0;const p=this.pos+this.rate*(performance.now()-this.lastT)/1000*this.sr;return clamp(p,0,this.len-2);}
@@ -721,9 +722,9 @@ class Deck{
   this.send({t:'tempo',v:this.tempo()});
   this.preAn=null;this.analyzing=true;this.ui();
   const job=window.PULSE&&PULSE.anJob?await PULSE.anJob(buf,meta):null;
-  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
+  if(job&&job.pk){this.peaks=job.pk;this.preAn=job.an||null;if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.findBeat&&window.BIBLIO?BIBLIO.fase(job.pk,buf.sampleRate,meta.bpm):meta.firstBeat||0;}else{this.bpm=job.b.bpm;this.firstBeat=job.b.firstBeat;}this.analyzing=false;}
   else{this.peaks=computePeaks(buf);
-  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.firstBeat||0;this.analyzing=false;}
+  if(meta.bpm){this.bpm=meta.bpm;this.firstBeat=meta.findBeat&&window.BIBLIO?BIBLIO.fase(this.peaks,buf.sampleRate,meta.bpm):meta.firstBeat||0;this.analyzing=false;}
   else{this.bpm=0;this.analyzing=true;this.ui();await new Promise(r=>setTimeout(r,30));const r=detectBPM(this.peaks,buf.sampleRate);this.bpm=r.bpm;this.firstBeat=r.firstBeat;this.analyzing=false;}}
   this.loaded=true;this.cue=this.firstBeat*this.sr;this.seek(this.cue);
   this.buildVinyl();this.renderOv();this.ui();ev('load'+this.id);if(window.PULSE)PULSE.onLoad(this);
@@ -743,7 +744,7 @@ class Deck{
  sync(){
   const o=this.other;if(!this.loaded||!o.loaded||!this.bpm||!o.bpm)return toast('Necesitas un tema cargado en ambos decks');
   let r=o.effBpm()/this.bpm;if(r>1.4)r/=2;else if(r<0.71)r*=2;const pct=(r-1)*100;
-  if(Math.abs(pct)>this.range){const nr=RANGES.find(r=>r>=Math.abs(pct));if(nr)this.range=nr;else return toast('La diferencia de BPM es demasiado grande para el pitch');}
+  if(Math.abs(pct)>this.range){const nr=RANGES.find(r=>r<=16&&r>=Math.abs(pct));if(nr)this.range=nr;else return toast('La diferencia de BPM es demasiado grande para el pitch');}
   this.setPct(pct);
   const pe=wrapPh(o.phase()-this.phase());this.seek(this.posEst()+pe*this.beatLen());
   ev('sync'+this.id);const b=$('.sync',this.el);b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),200);
@@ -797,7 +798,7 @@ class Deck{
   this.shSet=shSet;
   $$('.pm',el).forEach(b=>b.addEventListener('click',()=>{let m=b.dataset.m;if(SHIFT[id]){if(m==='jump')m='loop';else return toast(PADM[m][1]+': no disponible en DECKS',1400);}this.padMode=m;ev('padMode'+m);this.ui();}));
   $('.play',el).addEventListener('pointerdown',e=>{e.preventDefault();resumeCtx();if(SHIFT[id]&&this.loaded){this.playing=false;this.send({t:'play',v:false,hard:true});this.seek(this.cue);this.ui();return;}this.togglePlay();});
-  const cue=$('.cue',el);cue.addEventListener('pointerdown',e=>{e.preventDefault();resumeCtx();cue.setPointerCapture(e.pointerId);if(SHIFT[id]&&this.loaded){this.playing=false;this.send({t:'play',v:false,hard:true});this.cue=0;this.seek(0);ev('toStart');toast('Inicio del tema',900);this.ui();this.cueSkip=true;return;}this.cueDown();});
+  const cue=$('.cue',el);cue.addEventListener('pointerdown',e=>{e.preventDefault();resumeCtx();cue.setPointerCapture(e.pointerId);if(SHIFT[id]&&this.loaded){toStart(this);this.cueSkip=true;return;}this.cueDown();});
   cue.addEventListener('pointerup',()=>{if(this.cueSkip){this.cueSkip=false;return;}this.cueUp();});cue.addEventListener('pointercancel',()=>{this.cueSkip=false;this.cueUp();});
   $('.sync',el).addEventListener('click',()=>this.sync());
   $('.lin',el).addEventListener('click',()=>this.loopIn());$('.lout',el).addEventListener('click',()=>this.loopOut());$('.l4',el).addEventListener('click',()=>this.loop4());
@@ -853,7 +854,7 @@ class Deck{
   $('.play',el).classList.toggle('on',this.playing&&!this.cuePrev);
   $('.cue',el).classList.toggle('on',this.loaded&&(!this.playing||this.cuePrev));
   $('.mode',el).textContent=this.mode==='vinyl'?'VINYL':'JOG';$('.mode',el).classList.toggle('on',this.mode==='vinyl');
-  $('.rng',el).textContent='±'+this.range+'%';
+  $('.rng',el).textContent=rangoTxt(this.range);
   $$('.pm',el).forEach(b=>b.classList.toggle('on',b.dataset.m===this.padMode||(b.dataset.m==='jump'&&this.padMode==='loop')));
   $('.pm[data-m=jump] .pmM',el).textContent=this.padMode==='loop'?'BEAT LOOP':'BEAT JUMP';
   $('.l4',el).classList.toggle('on',!!this.loop);$('.lin',el).classList.toggle('on',this.lin!=null);
@@ -1232,7 +1233,8 @@ function meters(){
 const H=(key,cond,secs)=>{HOLD[key]=cond?(HOLD[key]||0)+FDT:0;HOLD.__last={key,secs,v:HOLD[key]};return HOLD[key]>=secs;};
 const matched=(tol=0.12)=>A.loaded&&B.loaded&&A.playing&&B.playing&&A.bpm&&B.bpm&&Math.abs(A.effBpm()-B.effBpm())<tol;
 const phaseErr=()=>Math.abs(wrapPh(B.phase()-A.phase()));
-const isDemo=(d,id)=>d.loaded&&d.meta&&d.meta.id===id;
+/* EJSUB (biblio.js): cuando la lección usa tus temas, cada demo se reemplaza por uno tuyo */
+const isDemo=(d,id)=>d.loaded&&d.meta&&d.meta.id===((window.EJSUB&&EJSUB[id])||id);
 const onDeck=id=>isDemo(A,id)||isDemo(B,id);
 /* cuenta los movimientos del crossfader (cambios entre un extremo y el centro): sirve para chirps y cortes */
 const CUTS={n:0,s:null};
@@ -1415,7 +1417,8 @@ function renderLesson(){
  $('#lcIntro').textContent=L.intro;$('#lcTip').textContent=L.tip?'💡 '+L.tip:'';
  $('#lcSteps').innerHTML=L.steps.map((s,i)=>`<li class="${i<LSTEP?'done':i===LSTEP?'cur':''}">${s.t}</li>`).join('');
  const done=LSTEP>=L.steps.length;
- $('#lcStep').innerHTML=done?'<b style="color:var(--acc)">🏆 ¡Lección completada!</b> Pasa a la siguiente o repítela cuando quieras.':`<span>${LSTEP+1}. ${L.steps[LSTEP].t}</span><span class="hp"><i></i></span>`;
+ const nota=!done&&typeof notaControl==='function'?notaControl(L.steps[LSTEP].t):'';
+ $('#lcStep').innerHTML=done?'<b style="color:var(--acc)">🏆 ¡Lección completada!</b> Pasa a la siguiente o repítela cuando quieras.':`<span>${LSTEP+1}. ${L.steps[LSTEP].t}${nota}</span><span class="hp"><i></i></span>`;
  $('#lcPrep').style.display=L.prep&&!done?'':'none';$('#lcSkip').style.display=done?'none':'';
  $('#lcNext').style.display=nextLesson(LES)!=null?'':'none';
 }
@@ -1493,6 +1496,7 @@ window.addEventListener('load',()=>{
 });
 </script>
 <script src="onda.js"></script>
+<script src="controladoras.js"></script>
 <script src="pulse.js"></script>
 <script src="route.js"></script>
 <script src="keys.js"></script>
@@ -1502,5 +1506,9 @@ window.addEventListener('load',()=>{
 <script src="session.js"></script>
 <script src="demo.js"></script>
 <script src="teoria.js"></script>
+<script src="monitor.js"></script>
+<script src="biblio.js"></script>
+<script src="mezcla.js"></script>
+<script src="estilos.js"></script>
 </body>
 </html>
