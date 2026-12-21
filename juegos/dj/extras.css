@@ -297,3 +297,28 @@ body.demo-on #helpFab,body.demo-on #helpBox{display:none!important}
 /* capítulo de teoría musical */
 .lvH.t{--lc:#3fd0ef}
 .tono{font:700 12px 'Chakra Petch',sans-serif;background:#1d1f26;color:#b8ff3c;border:1px solid #3a3d48;border-radius:8px;padding:3px 9px;margin:2px;cursor:pointer}
+
+/* ===== MPK mini ===== */
+#btnMpk.on{color:var(--acc);border-color:var(--acc)}
+.mpkbox{max-width:760px}
+.mpkTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.mpkDev{display:flex;gap:14px;align-items:stretch;background:#101114;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;flex-wrap:wrap}
+.mpkCtl{display:flex;gap:12px;align-items:center;flex:1 1 300px}
+.mpkKn{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 10px;flex:1}
+.mkn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#c9cbd3}
+.mkn input{width:64px}
+.mkn small{font-size:9.5px;color:#8b8e99;white-space:nowrap}
+.mpkJoy{position:relative;width:74px;height:74px;border:1px solid var(--line);border-radius:12px;background:#17181c;flex:none}
+.mpkJoy small{position:absolute;left:0;right:0;bottom:-30px;text-align:center;font-size:9.5px;color:#8b8e99;line-height:1.2}
+#mpkJoyDot{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--acc);transform:translate(-50%,-50%);left:50%;top:50%}
+.mpkPads{display:grid;grid-template-columns:repeat(4,56px);gap:6px;align-content:center}
+.mpad{height:56px;border-radius:10px;border:1px solid #33353d;background:#1c1d22;color:#9a9da8;font-size:13px;cursor:pointer;touch-action:none}
+.mpad.hit{background:var(--acc);color:#000;border-color:var(--acc)}
+.mpkKeys{position:relative;display:flex;height:96px;margin:8px 0 28px}
+.mk{border:1px solid #2a2b31;cursor:pointer;padding:0;touch-action:none}
+.mk.wht{flex:1;background:#e8e9ee;border-radius:0 0 6px 6px}
+.mk.blk{width:0;flex:none;position:relative;z-index:2;overflow:visible;background:none;border:none}
+.mk.blk::after{content:'';position:absolute;left:-9px;top:0;width:18px;height:58px;background:#16171b;border-radius:0 0 4px 4px;border:1px solid #000}
+.mk.wht.hit{background:var(--acc)}
+.mk.blk.hit::after{background:var(--acc)}
+.mpkWhy li{margin-bottom:4px}

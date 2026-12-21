@@ -1353,7 +1353,7 @@ async function midiInit(manual){
  MIDI.acc.onstatechange=midiBind;midiBind();
 }
 function midiBind(){
- if(!MIDI.acc)return;const real=p=>!/midi through/i.test(p.name||'');const all=[...MIDI.acc.inputs.values()].filter(real),outs=[...MIDI.acc.outputs.values()].filter(real);
+ if(!MIDI.acc)return;const real=p=>!/midi through|mpk|akai/i.test(p.name||'');const all=[...MIDI.acc.inputs.values()].filter(real),outs=[...MIDI.acc.outputs.values()].filter(real);
  const pick=l=>{const f=l.filter(p=>/flx4|ddj/i.test(p.name||''));return f.length?f:l;};
  MIDI.ins.forEach(i=>{i.onmidimessage=null;});MIDI.ins=pick(all);MIDI.outs=pick(outs);
  MIDI.ins.forEach(i=>{i.onmidimessage=onMidi;});
