@@ -60,7 +60,7 @@ let rep={};
 function hitDeck(){return dk();}
 function padOn(i,vel,fromHW){
  const bB=i>=8;i=i%8;const d=bB?(cfg.deck==='B'?A:B):hitDeck(),mode=cfg.mode;M.pad[i+(bB?8:0)]=1;M.padB=M.padB||{};M.padB[i]=bB;uiPad(i,true);if(bB)ev2('mpkBancoB');ev2('mpkPad');ev2('mpkPad'+mode);M.used.add(i);
- const now=performance.now();M.steady.push(now);if(M.steady.length>9)M.steady.shift();
+ const now=performance.now();if(M.lastPad===i&&now-M.lastT<700){ev2('mpkRepeatHW');}M.lastPad=i;M.lastT=now;M.steady.push(now);if(M.steady.length>9)M.steady.shift();
  if(M.steady.length>=6){const iv=M.steady.slice(1).map((x,k)=>x-M.steady[k]),med=[...iv].sort((a,b)=>a-b)[iv.length>>1];
   if(med>150&&med<1500&&iv.every(x=>Math.abs(x-med)/med<0.14)){ev2('mpkSteady');M.steady.length=0;}}
  try{
@@ -169,10 +169,10 @@ function render(){
  </div>
  <div class="mpkKeys" id="mpkKeys">${keysHTML()}</div>
  <h3>Qué hace cada cosa</h3>
- <p class="mut" style="font-size:13px;line-height:1.5">MPK mini MK3: <b>PAD BANK A</b> toca el deck elegido y <b>PAD BANK B</b> el otro deck. ARP, TAP TEMPO, FULL LEVEL y NOTE REPEAT son del equipo y se aplican a las notas que envía.</p>
+ <p class="mut" style="font-size:13px;line-height:1.5">MPK mini MK3: <b>BANK A/B</b> (rojo = A, verde = B): A toca el deck elegido y B el otro deck. Deja apagados los botones <b>CC</b> y <b>PROG CHANGE</b>, para que los pads envíen notas. ARP, TAP TEMPO, FULL LEVEL y NOTE REPEAT son del equipo. El joystick, por defecto, dobla el tono a los lados y mueve la rueda de modulación arriba y abajo. La pantalla del MPK muestra el valor de 000 a 127 al mover algo: compáralo con «Últimas señales». Calibra con el programa 1 (PROG SELECT + pad 1): cada programa puede enviar otros códigos.</p>
  <div class="mpkSet">
   <div class="tg"><div>Pads en modo<small>${MODES[cfg.mode][1]}</small></div><select id="mpkMode" class="in">${Object.keys(MODES).map(k=>`<option value="${k}" ${cfg.mode===k?'selected':''}>${MODES[k][0]}</option>`).join('')}</select></div>
-  <div class="tg"><div>NOTE REPEAT de DECKS<small>En SAMPLER, mantén un pad y se repite a corcheas del tempo del deck. Con el NOTE REPEAT del MK3 encendido, el equipo ya repite solo: deja este apagado para no duplicar.</small></div><button class="sw2 ${cfg.repeat?'on':''}" id="mpkRep"></button></div>
+  <div class="tg"><div>NOTE REPEAT de DECKS<small>En SAMPLER, mantén un pad y se repite a corcheas del tempo del deck. El MK3 tiene su propio NOTE REPEAT (sigue su TAP TEMPO): si lo usas, deja este apagado para no duplicar.</small></div><button class="sw2 ${cfg.repeat?'on':''}" id="mpkRep"></button></div>
   <div class="tg"><div>Teclado en tono<small>Las teclas se ajustan a la escala del tema del deck (por su código Camelot): nunca desafina.</small></div><button class="sw2 ${cfg.snap?'on':''}" id="mpkSnap"></button></div>
   <div class="tg"><div>Acordes<small>Cada tecla toca un acorde de tres notas de esa escala.</small></div><button class="sw2 ${cfg.chord?'on':''}" id="mpkChord"></button></div>
   <p class="mut" style="font-size:13px" id="mpkKey">${keyText()}</p>
@@ -253,10 +253,10 @@ const MPK_L=[
   ],tip:'Una subida buena dura 8 o 16 tiempos. Mueve la perilla un poco más rápido al final.'},
  {t:'Note Repeat y rolls',d:'Repetir el pad a la velocidad del tema',
   intro:'Mantener un pad y que se repita solo, clavado al tempo, es un roll. DECKS lo hace con NOTE REPEAT: repite a corcheas del tempo del deck, así que siempre cae en el pulso.',
-  prep:async()=>{cfg.mode='samp';cfg.repeat=true;save();try{await loadDemo(A,'d2');A.togglePlay();}catch(e){}openPanel();},
+  prep:async()=>{cfg.mode='samp';save();try{await loadDemo(A,'d2');A.togglePlay();}catch(e){}openPanel();},
   steps:[
-   {t:'Activa NOTE REPEAT en el panel (queda activado con «Preparar») y mantén el pad del platillo 4 segundos.',ok:()=>cfg.repeat&&E('mpkRepeat')>=8},
-   {t:'Haz un roll de caja que termine justo en el 1 de un compás.',ok:()=>E('mpkRepeat')>=24},
+   {t:'Activa NOTE REPEAT (el del panel o el botón del MK3, con su TAP TEMPO al ritmo del deck) y mantén el pad del platillo 4 segundos.',ok:()=>E('mpkRepeat')+E('mpkRepeatHW')>=8},
+   {t:'Haz un roll de caja que termine justo en el 1 de un compás.',ok:()=>E('mpkRepeat')+E('mpkRepeatHW')>=24},
   ],tip:'Soltar el pad en el 1 de una frase suena como un cierre de redoble.'},
  {t:'Teclado en tono',d:'Tocar sobre el tema sin desafinar',
   intro:'Cada tema tiene una tonalidad, el código Camelot de la rueda. DECKS ajusta las teclas del MPK a esa escala: cualquier tecla suena bien. Con ACORDES, cada tecla toca un acorde de tres notas. Así improvisas una melodía encima de lo que suena.',
