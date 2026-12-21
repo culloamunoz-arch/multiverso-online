@@ -59,7 +59,7 @@ function synthAll(fn){Object.values(voices).forEach(vs=>vs.forEach(fn));}
 let rep={};
 function hitDeck(){return dk();}
 function padOn(i,vel,fromHW){
- const d=hitDeck(),mode=cfg.mode;M.pad[i]=1;uiPad(i,true);ev2('mpkPad');ev2('mpkPad'+mode);M.used.add(i);
+ const bB=i>=8;i=i%8;const d=bB?(cfg.deck==='B'?A:B):hitDeck(),mode=cfg.mode;M.pad[i+(bB?8:0)]=1;M.padB=M.padB||{};M.padB[i]=bB;uiPad(i,true);if(bB)ev2('mpkBancoB');ev2('mpkPad');ev2('mpkPad'+mode);M.used.add(i);
  const now=performance.now();M.steady.push(now);if(M.steady.length>9)M.steady.shift();
  if(M.steady.length>=6){const iv=M.steady.slice(1).map((x,k)=>x-M.steady[k]),med=[...iv].sort((a,b)=>a-b)[iv.length>>1];
   if(med>150&&med<1500&&iv.every(x=>Math.abs(x-med)/med<0.14)){ev2('mpkSteady');M.steady.length=0;}}
@@ -75,8 +75,8 @@ function padOn(i,vel,fromHW){
  }
 }
 function padOff(i){
- M.pad[i]=0;uiPad(i,false);clearInterval(rep[i]);delete rep[i];
- if(cfg.mode==='padfx'){try{hitDeck().pfxUp(i);}catch(e){}}
+ const bB=i>=8;i=i%8;M.pad[i+(bB?8:0)]=0;uiPad(i,false);clearInterval(rep[i]);delete rep[i];
+ if(cfg.mode==='padfx'){try{(bB?(cfg.deck==='B'?A:B):hitDeck()).pfxUp(i);}catch(e){}}
 }
 
 /* ---------- perillas, joystick ---------- */
@@ -101,12 +101,12 @@ function msg(data){
  const on=type===0x90&&d2>0,off=type===0x80||(type===0x90&&d2===0);
  if(M.wiz){
   const w=M.wiz;
-  if(w.kind==='pad'&&on){const k=padKey(ch,d1);if(!w.tmp.includes(k)){w.tmp.push(k);wizStep();}return;}
+  if((w.kind==='pad'||w.kind==='padB')&&on){const k=padKey(ch,d1);if(!w.tmp.includes(k)){w.tmp.push(k);wizStep();}return;}
   if(w.kind==='knob'&&type===0xB0&&d1!==1&&d1!==64){if(!w.tmp.includes(d1)){w.tmp.push(d1);wizStep();}return;}
   if(w.kind==='knob'&&type===0xB0)return;
  }
  if(on||off){
-  const pi=cfg.pads.length?cfg.pads.indexOf(padKey(ch,d1)):(ch===9?((d1-36)%8+8)%8:-1);
+  const pi=cfg.pads.length?cfg.pads.indexOf(padKey(ch,d1)):(ch===9&&d1>=36&&d1<52?d1-36:-1);
   if(pi>=0){on?padOn(pi,d2,true):padOff(pi);return;}
   if(ch===9)return;
   on?noteOn(d1,d2):noteOff(d1);return;
@@ -120,7 +120,7 @@ function msg(data){
 }
 function wizStep(){
  const w=M.wiz,n=w.tmp.length;
- if(n>=8){if(w.kind==='pad')cfg.pads=w.tmp;else cfg.ccs=w.tmp;save();M.wiz=null;ev2('mpkCal');}
+ if(n>=8){if(w.kind==='pad')cfg.pads=w.tmp.concat(cfg.pads.slice(8));else if(w.kind==='padB')cfg.pads=cfg.pads.slice(0,8).concat(w.tmp);else cfg.ccs=w.tmp;save();M.wiz=null;ev2('mpkCal');}
  render();
 }
 
@@ -156,7 +156,7 @@ function render(){
  if(!m){m=document.createElement('div');m.className='modal';m.id='mMpk';document.body.appendChild(m);
   m.addEventListener('click',e=>{if(e.target===m||e.target.hasAttribute('data-close')){m.classList.remove('open');M.wiz=null;}});}
  const top=(q('#mMpk .mbox')||{}).scrollTop||0;
- const w=M.wiz,cal=cfg.pads.length===8&&cfg.ccs.length===8;
+ const w=M.wiz,cal=cfg.pads.length>=8&&cfg.ccs.length===8;
  m.innerHTML=`<div class="mbox mpkbox"><h2>🎹 MPK mini<button class="x" data-close>✕</button></h2>
  <p style="font-weight:700" id="mpkSt">${M.status}</p>
  <div class="mpkTop"><button class="btn" id="mpkConn">${M.acc?'Buscar de nuevo':'Conectar MPK mini'}</button>
@@ -169,17 +169,18 @@ function render(){
  </div>
  <div class="mpkKeys" id="mpkKeys">${keysHTML()}</div>
  <h3>Qué hace cada cosa</h3>
+ <p class="mut" style="font-size:13px;line-height:1.5">MPK mini MK3: <b>PAD BANK A</b> toca el deck elegido y <b>PAD BANK B</b> el otro deck. ARP, TAP TEMPO, FULL LEVEL y NOTE REPEAT son del equipo y se aplican a las notas que envía.</p>
  <div class="mpkSet">
   <div class="tg"><div>Pads en modo<small>${MODES[cfg.mode][1]}</small></div><select id="mpkMode" class="in">${Object.keys(MODES).map(k=>`<option value="${k}" ${cfg.mode===k?'selected':''}>${MODES[k][0]}</option>`).join('')}</select></div>
-  <div class="tg"><div>NOTE REPEAT de DECKS<small>En SAMPLER, mantén un pad y se repite a corcheas del tempo del deck.</small></div><button class="sw2 ${cfg.repeat?'on':''}" id="mpkRep"></button></div>
+  <div class="tg"><div>NOTE REPEAT de DECKS<small>En SAMPLER, mantén un pad y se repite a corcheas del tempo del deck. Con el NOTE REPEAT del MK3 encendido, el equipo ya repite solo: deja este apagado para no duplicar.</small></div><button class="sw2 ${cfg.repeat?'on':''}" id="mpkRep"></button></div>
   <div class="tg"><div>Teclado en tono<small>Las teclas se ajustan a la escala del tema del deck (por su código Camelot): nunca desafina.</small></div><button class="sw2 ${cfg.snap?'on':''}" id="mpkSnap"></button></div>
   <div class="tg"><div>Acordes<small>Cada tecla toca un acorde de tres notas de esa escala.</small></div><button class="sw2 ${cfg.chord?'on':''}" id="mpkChord"></button></div>
   <p class="mut" style="font-size:13px" id="mpkKey">${keyText()}</p>
  </div>
  <h3>Calibrar (aprender tu MPK)</h3>
- <p class="mut" style="font-size:13px;line-height:1.5">${cal?'✔ Pads y perillas aprendidos.':'Sin calibrar: se supone que los pads salen por el canal 10 y las perillas por CC 70-77. Confírmalo en «Últimas señales» o calibra.'}</p>
- <div class="mpkTop"><button class="btn" id="mpkCalP">${w&&w.kind==='pad'?'Cancelar':'Calibrar pads'}</button><button class="btn" id="mpkCalK">${w&&w.kind==='knob'?'Cancelar':'Calibrar perillas'}</button><button class="btn" id="mpkClr">Olvidar</button></div>
- ${w?`<p style="color:var(--acc);font-weight:700">${w.kind==='pad'?'Toca el pad '+(w.tmp.length+1)+' (se numeran como en pantalla)':'Mueve la perilla K'+(w.tmp.length+1)}… (${w.tmp.length}/8)</p>`:''}
+ <p class="mut" style="font-size:13px;line-height:1.5">${cal?'✔ Pads y perillas aprendidos.':'Sin calibrar: se supone banco A = notas 36-43 y banco B = 44-51 por el canal 10, y perillas CC 70-77. Confírmalo en «Últimas señales» o calibra.'}</p>
+ <div class="mpkTop"><button class="btn" id="mpkCalP">${w&&w.kind==='pad'?'Cancelar':'Calibrar pads'}</button><button class="btn" id="mpkCalB">${w&&w.kind==='padB'?'Cancelar':'Calibrar banco B'}</button><button class="btn" id="mpkCalK">${w&&w.kind==='knob'?'Cancelar':'Calibrar perillas'}</button><button class="btn" id="mpkClr">Olvidar</button></div>
+ ${w?`<p style="color:var(--acc);font-weight:700">${w.kind!=='knob'?(w.kind==='padB'?'Con PAD BANK en B, toca':'Con PAD BANK en A, toca')+' el pad '+(w.tmp.length+1)+' (se numeran como en pantalla)':'Mueve la perilla K'+(w.tmp.length+1)}… (${w.tmp.length}/8)</p>`:''}
  <h3>Últimas señales</h3><pre class="aiout" id="mpkLog" style="font-size:12px;min-height:40px">${M.log.map(x=>x.join(' ')).join('\n')||'Toca una tecla, un pad o una perilla…'}</pre>
  ${lessonsHTML()}
  <h3>Lo que ya funciona en DECKS y se aplica aquí</h3>
@@ -192,6 +193,7 @@ function render(){
  g('#mpkMode').onchange=e=>{cfg.mode=e.target.value;save();render();};
  [['Rep','repeat'],['Snap','snap'],['Chord','chord']].forEach(([id,k])=>g('#mpk'+id).onclick=()=>{cfg[k]=!cfg[k];save();render();});
  g('#mpkCalP').onclick=()=>{M.wiz=M.wiz&&M.wiz.kind==='pad'?null:{kind:'pad',tmp:[]};render();};
+ g('#mpkCalB').onclick=()=>{M.wiz=M.wiz&&M.wiz.kind==='padB'?null:{kind:'padB',tmp:[]};render();};
  g('#mpkCalK').onclick=()=>{M.wiz=M.wiz&&M.wiz.kind==='knob'?null:{kind:'knob',tmp:[]};render();};
  g('#mpkClr').onclick=()=>{if(!confirm('¿Olvidar la calibración del MPK mini?'))return;cfg.pads=[];cfg.ccs=[];save();render();};
  m.querySelectorAll('[data-p]').forEach(b=>{const i=+b.dataset.p;
