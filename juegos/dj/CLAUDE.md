@@ -13,7 +13,7 @@ La edición 05k mezcló 45 minutos seguidos con una DDJ-FLX4 y se sintió muy se
 
 ## Estructura
 
-Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`, `assist.js`, `session.js`, `demo.js`, `teoria.js`. `onda.js` va antes de `pulse.js`.
+Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<style>` y `<script>`, y luego carga en este orden: `pulse.css`, `extras.css`, `pulse.js`, `route.js`, `keys.js`, `size.js`, `smart.js`, `assist.js`, `session.js`, `demo.js`, `teoria.js`, `mpk.js`. `onda.js` va antes de `pulse.js`.
 
 | Archivo | Qué hace |
 |---|---|
@@ -26,6 +26,7 @@ Sin build ni framework: HTML, JS y CSS planos. `index.html` trae su propio `<sty
 | `assist.js` | Asistente de rekordbox: ventana angosta, FLX4 en solo escucha y BPM/tono por micrófono |
 | `session.js` | Registro e informe de las sesiones del asistente (`dj_assist_log`) |
 | `demo.js` | Demo explicada: cada lección de la Academia se ejecuta sola, con explicación y visualización. Los guiones se asocian por título de lección |
+| `mpk.js` | Área del AKAI MPK mini: panel con el equipo dibujado, calibración, teclado en tono (Camelot), Note Repeat y capítulo propio en la Academia. Independiente de la FLX4 (`midiBind` ignora puertos MPK/AKAI) |
 | `onda.js` | Colores de las ondas (graves, medios, agudos), partes del tema y color de cada tiempo |
 | `teoria.js` | Capítulo «Teoría musical para DJ» de la Academia: lecciones, ejemplos que suenan y sus demos |
 | `logo.svg` | Símbolo de DECKS (deck A, deck B y cabezal); el ícono de la app de Mac es `desktop/build/icon.png`, el mismo dibujo a 1024px |
