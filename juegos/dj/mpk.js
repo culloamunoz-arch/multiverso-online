@@ -169,10 +169,10 @@ function render(){
  </div>
  <div class="mpkKeys" id="mpkKeys">${keysHTML()}</div>
  <h3>Qué hace cada cosa</h3>
- <p class="mut" style="font-size:13px;line-height:1.5">MPK mini MK3: <b>BANK A/B</b> (rojo = A, verde = B): A toca el deck elegido y B el otro deck. Deja apagados los botones <b>CC</b> y <b>PROG CHANGE</b>, para que los pads envíen notas. ARP, TAP TEMPO, FULL LEVEL y NOTE REPEAT son del equipo. El joystick, por defecto, dobla el tono a los lados y mueve la rueda de modulación arriba y abajo. La pantalla del MPK muestra el valor de 000 a 127 al mover algo: compáralo con «Últimas señales». Calibra con el programa 1 (PROG SELECT + pad 1): cada programa puede enviar otros códigos.</p>
+ <p class="mut" style="font-size:13px;line-height:1.5">MPK mini (MK1, MK2 o MK3): si tu equipo tiene el botón <b>BANK A/B</b> (PAD BANK en algunos modelos), el banco A toca el deck elegido y el B el otro deck. Si tiene botones <b>CC</b> o <b>PROG CHANGE</b>, déjalos apagados para que los pads envíen notas. ARP, TAP TEMPO, FULL LEVEL y NOTE REPEAT son del equipo (los modelos MK1 no tienen todos). El joystick, por defecto, dobla el tono a los lados y mueve la rueda de modulación arriba y abajo. Si tu modelo tiene pantalla, muestra el valor de 000 a 127 al mover algo: compáralo con «Últimas señales». Calibra siempre con el mismo programa (por ejemplo el 1: PROG SELECT + pad 1): cada programa puede enviar otros códigos.</p>
  <div class="mpkSet">
   <div class="tg"><div>Pads en modo<small>${MODES[cfg.mode][1]}</small></div><select id="mpkMode" class="in">${Object.keys(MODES).map(k=>`<option value="${k}" ${cfg.mode===k?'selected':''}>${MODES[k][0]}</option>`).join('')}</select></div>
-  <div class="tg"><div>NOTE REPEAT de DECKS<small>En SAMPLER, mantén un pad y se repite a corcheas del tempo del deck. El MK3 tiene su propio NOTE REPEAT (sigue su TAP TEMPO): si lo usas, deja este apagado para no duplicar.</small></div><button class="sw2 ${cfg.repeat?'on':''}" id="mpkRep"></button></div>
+  <div class="tg"><div>NOTE REPEAT de DECKS<small>En SAMPLER, mantén un pad y se repite a corcheas del tempo del deck. Tu MPK tiene su propio NOTE REPEAT (sigue su TAP TEMPO): si lo usas, deja este apagado para no duplicar.</small></div><button class="sw2 ${cfg.repeat?'on':''}" id="mpkRep"></button></div>
   <div class="tg"><div>Teclado en tono<small>Las teclas se ajustan a la escala del tema del deck (por su código Camelot): nunca desafina.</small></div><button class="sw2 ${cfg.snap?'on':''}" id="mpkSnap"></button></div>
   <div class="tg"><div>Acordes<small>Cada tecla toca un acorde de tres notas de esa escala.</small></div><button class="sw2 ${cfg.chord?'on':''}" id="mpkChord"></button></div>
   <p class="mut" style="font-size:13px" id="mpkKey">${keyText()}</p>
@@ -255,7 +255,7 @@ const MPK_L=[
   intro:'Mantener un pad y que se repita solo, clavado al tempo, es un roll. DECKS lo hace con NOTE REPEAT: repite a corcheas del tempo del deck, así que siempre cae en el pulso.',
   prep:async()=>{cfg.mode='samp';save();try{await loadDemo(A,'d2');A.togglePlay();}catch(e){}openPanel();},
   steps:[
-   {t:'Activa NOTE REPEAT (el del panel o el botón del MK3, con su TAP TEMPO al ritmo del deck) y mantén el pad del platillo 4 segundos.',ok:()=>E('mpkRepeat')+E('mpkRepeatHW')>=8},
+   {t:'Activa NOTE REPEAT (el del panel o el botón del MPK, con su TAP TEMPO al ritmo del deck) y mantén el pad del platillo 4 segundos.',ok:()=>E('mpkRepeat')+E('mpkRepeatHW')>=8},
    {t:'Haz un roll de caja que termine justo en el 1 de un compás.',ok:()=>E('mpkRepeat')+E('mpkRepeatHW')>=24},
   ],tip:'Soltar el pad en el 1 de una frase suena como un cierre de redoble.'},
  {t:'Teclado en tono',d:'Tocar sobre el tema sin desafinar',
